@@ -71,7 +71,7 @@ class Database:
                 cur.execute("SET time_zone='+00:00'")
                 conn.start_transaction(isolation_level="READ COMMITTED")       # the pool's connections commit by themselves otherwise
                 try:
-                    yield Tx(cur, actor, ip)
+                    yield Tx(cur, actor, ip, self.masters)
                     conn.commit()
                 except BaseException as err:
                     if getattr(err, "keep", False):
@@ -116,8 +116,8 @@ class Database:
 class Tx:
     """Statements inside one transaction."""
 
-    def __init__(self, cur, actor, ip):
-        self.cur, self.actor, self.ip = cur, actor, ip
+    def __init__(self, cur, actor, ip, masters):
+        self.cur, self.actor, self.ip, self.masters = cur, actor, ip, masters
 
     def rows(self, sql, params=()):
         self.cur.execute(sql, tuple(params))
