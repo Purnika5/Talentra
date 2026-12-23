@@ -12,21 +12,26 @@
 <header class="top">
   <div class="wrap">
     <div class="bar">
-      <a class="brand" href="#candidate"><img src="logo.svg" alt="" width="34" height="34">Talentra</a>
-      <nav id="nav" aria-label="Pages"></nav>
+      <a class="brand" href="#home"><img src="logo.svg" alt="" width="34" height="34">Talentra</a>
+      <div id="who"></div>
     </div>
+    <nav id="nav" aria-label="Pages"></nav>
     <form id="search" role="search" autocomplete="off">
-      <label class="hide" for="q">Search people and companies</label>
-      <input id="q" type="search" placeholder="Search people and companies" maxlength="80">
-      <button>Search</button>
+      <label class="hide" for="q">Search companies</label>
+      <input id="q" type="search" placeholder="Search companies" maxlength="80">
+      <button id="search-go">Search</button>
       <div id="found" hidden></div>
     </form>
     <div id="hero" aria-live="polite"></div>
   </div>
 </header>
 <main id="main" class="wrap" tabindex="-1"></main>
-<footer class="wrap"><p id="foot">Sample data from the Talentra database. This site only reads the data and changes nothing.</p></footer>
+<footer class="wrap"><p id="foot">Sample data from the Talentra database.</p></footer>
+<div id="toast" role="status" hidden></div>
 <noscript><p class="wrap">Please turn on JavaScript to use this site.</p></noscript>
+<script src="ui.js"></script>
+<script src="insight.js"></script>
+<script src="pages.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

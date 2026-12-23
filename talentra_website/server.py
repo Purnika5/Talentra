@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Talentra website. Reads the local MySQL database and shows it at http://127.0.0.1:8000
+"""Talentra website. Runs on the local MySQL database, at http://127.0.0.1:8000
 
     python server.py --database talentra
 
 Needs Python 3.9+ and mysql-connector-python. The password is asked for at a hidden prompt, or read from the
-environment variable TALENTRA_DB_PASSWORD. It is never written to a file. The site only reads: every
-connection is opened read-only, and the server answers to this computer only.
+environment variable TALENTRA_DB_PASSWORD. It is never written to a file. The server answers to this computer only.
+Every request passes three checks before anything happens: who is asking, whether the database gives their role the
+permission, and inside each function whether the record belongs to them.
 """
 from __future__ import annotations
 
 import argparse
 import getpass
+import ipaddress
 import json
 import mimetypes
 import os
+import secrets
 import sys
 import threading
 import traceback
 import webbrowser
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -29,95 +33,131 @@ except ImportError:
     print(f'  "{sys.executable}" -m pip install mysql-connector-python')
     sys.exit(1)
 
-from talentra_web import profiles, tools
+from talentra_web import admin, auth, campus, candidate, common, company, consultant, gigs, insight, jobs, people, profiles  # noqa: F401  (they register their routes)
 from talentra_web.averages import Averages
+from talentra_web.core import ROUTES, Bad, Forbidden, NeedLogin, NotFound, SiteError
 from talentra_web.db import Database, Error, explain_error
 
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
-
-
-class BadRequest(Exception):
-    pass
-
-
-def number(q, name, default=None, top=2 ** 53):
-    raw = q.get(name, "")
-    if raw == "" and default is not None:
-        return default
-    if not raw.isascii() or not raw.isdigit() or int(raw) > top:
-        raise BadRequest(f"“{name}” must be a number.")
-    return int(raw)
+SESSION, DEVICE = "talentra_session", "talentra_device"
 
 
 class Site:
-    """All the answers the pages ask for."""
+    """Takes a request, applies the rules, and calls the function that is registered for the address."""
 
     def __init__(self, db, averages):
         self.db, self.averages = db, averages
+        insight.AVERAGES = averages
 
-    def status(self, q):
+    # ---- addresses that do not need a permission
+    def me(self, me, q):
+        base = {"name": me.name, "id": me.id, "roles": sorted(me.roles), "perms": sorted(me.perms), "org": me.org, "candidate": me.candidate, "gig": me.gig, "lang": me.lang, "staff": me.staff,
+                "pages": insight.own_pages(me)}
+        return {**base, "unread": common.unread(self.db, me.id) if me.id else 0}
+
+    def status(self, me, q):
         self.averages.refresh()
-        p = self.averages.data.get("platform", {})
-        return {"database": self.db.name, "people": p.get("people"), "companies": p.get("companies"), "averages": self.averages.state()}
+        return {"database": self.db.name, "averages": self.averages.state()}
 
-    def search(self, q):
-        text = q.get("q", "").strip()[:80]
-        return {"results": profiles.search(self.db, text) if len(text) >= 2 else [], "q": text}
-
-    def page(self, q):
-        role, key = q.get("role", ""), q.get("id", "")
-        if role not in profiles.PAGES:
-            raise BadRequest("Unknown page.")
-        avg = self.averages.data
-        if not key:
-            key = profiles.example_id(self.db, avg, role)
-            if key is None:
-                if role == "college" and self.averages.running:
-                    raise profiles.NotFound("College numbers are still being worked out. This page fills in by itself when they are ready.")
-                raise profiles.NotFound("There is nothing to show here yet. Load the sample data first (see README.md).")
-        elif role != "college":
-            key = number({"id": key}, "id")
-        return {"id": key, "role": role, **profiles.PAGES[role](self.db, avg, key)}
-
-    def platform(self, q):
-        return {"data": self.averages.data.get("platform"), "averages": self.averages.state()}
-
-    def jobs(self, q):
-        text = q.get("q", "").strip()[:200]
-        if not text:
-            raise BadRequest("Type the job you want first.")
-        return tools.jobs(self.db, text, number(q, "offset", 0, 100_000))
-
-    def recruiter_check(self, q):
-        return tools.recruiter_check(self.db, q.get("phone", "")[:30])
-
-    def example_phone(self, q):
-        return tools.example_phone(self.db, q.get("kind", ""))
-
-    def salary_lists(self, q):
+    def lists(self, me, q):
         m = self.db.masters()
-        return {"roles": m["roles"], "cities": m["cities"]}
+        r = self.db.rows
+        return {**m, "languages": r("SELECT id, language_code code, language_name name FROM language WHERE is_active ORDER BY id"),
+                "countries": r("SELECT country_code code, name, phone_code phone FROM country WHERE is_active ORDER BY id"),
+                "industries": r("SELECT id, industry_name name FROM industry WHERE is_active ORDER BY industry_name"),
+                "qualifications": r("SELECT id, qualification_name name FROM qualification WHERE is_active ORDER BY qualification_name"),
+                "tax": {c: {k: v[0] for k, v in t.items()} for c, t in auth.TAX.items()}}
 
-    def salary(self, q):
-        return tools.salary(self.db, number(q, "role"), number(q, "city", 0) or None)
+    def words(self, me, q):
+        """The English text of every label with its translation. A label without one stays English, and is never shown as a key."""
+        code = q.get("lang") or "en"
+        if code == "en":
+            return {"words": {}}
+        return {"words": {r["en"]: r["t"] for r in self.db.rows(
+            "SELECT e.translated_text en, t.translated_text t FROM ui_translation e JOIN language le ON le.id=e.language_id AND le.language_code='en' JOIN ui_translation t ON t.translation_key=e.translation_key "
+            "JOIN language lt ON lt.id=t.language_id AND lt.language_code=%s WHERE e.is_active AND t.is_active ORDER BY e.translation_key LIKE 'web.%%'", (code,))}}
 
-    def scam_sample(self, q):
-        return tools.sample_message(self.db, q.get("kind", ""))
+    def demo(self, me, q):
+        """The demo accounts that setup_website.bat prepared, without their password."""
+        try:
+            d = json.loads((HERE / ".demo.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            return {"rows": []}
+        return {"rows": d.get(self.db.name, [])}
 
-    def scam(self, q):
-        return tools.scam(self.db, q.get("text", "")[:5000])
+    OPEN = {"me": me, "status": status, "lists": lists, "words": words, "demo": demo}
 
+    # ---- everything else
+    def allow(self, me, name, ip):
+        """The central permission check. The codes come from the tables role_permission and permission. A refusal is logged."""
+        r = ROUTES[name]
+        if r["open"]:
+            return r
+        if not me.id:
+            raise NeedLogin("Please log in first.")
+        if r["perm"] and not me.can(*r["perm"]):
+            with self.db.tx(me.id, ip) as tx:
+                tx.audit("access.denied", "permission", None, "rejected", page=name, needs=list(r["perm"]))
+            raise Forbidden("Your role does not allow this.")
+        return r
 
-GET = {"/api/status": "status", "/api/search": "search", "/api/page": "page", "/api/platform": "platform", "/api/jobs": "jobs",
-       "/api/recruiter-check": "recruiter_check", "/api/example-phone": "example_phone", "/api/salary-lists": "salary_lists",
-       "/api/salary": "salary", "/api/scam-sample": "scam_sample"}
-POST = {"/api/scam": "scam"}
+    def read(self, name, q, token, ip):
+        me = auth.person(self.db, token)
+        if name in self.OPEN:
+            return self.OPEN[name](self, me, q)
+        if name not in ROUTES or ROUTES[name]["write"]:
+            raise NotFound("Not found.")
+        return self.allow(me, name, ip)["fn"](me, q, self.db)
+
+    def write(self, name, q, token, device, agent, ip):
+        """Runs in one transaction. Returns the answer and the cookies to set."""
+        if name in ("login", "register"):
+            q["agent"] = agent
+            with self.db.tx(None, ip) as tx:
+                if name == "login":
+                    s = auth.login(tx, q, device)
+                else:
+                    kind = auth.REGISTER.get(q.get("kind") or "")
+                    if not kind:
+                        raise Bad("Choose the kind of account.")
+                    s = auth.open_session(tx, kind(tx, q), device, agent, address=auth.email(q))
+            return {"ok": True}, s
+        if name not in ROUTES or not ROUTES[name]["write"]:
+            raise NotFound("Not found.")
+        me = auth.person(self.db, token)
+        fn = self.allow(me, name, ip)["fn"]
+        for last in (False, True):
+            try:
+                with self.db.tx(me.id, ip) as tx:
+                    out = fn(me, q, tx)
+                break
+            except Error as err:
+                if err.errno != 1213 or last:             # two people changed the same rows: one more try
+                    raise
+        return out, {"token": "", "device": None} if out.pop("clear", False) else None
 
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"       # on Windows this would let two copies share one port
+
+
+def ip_of(handler):
+    """The address as the 4 or 16 bytes that the audit tables store."""
+    return ipaddress.ip_address(handler.client_address[0]).packed
+
+
+def site_key():
+    """A secret of this installation, made once. It turns tax numbers into tokens that nobody can turn back."""
+    f = HERE / ".site_key"
+    if not f.exists():
+        f.write_text(secrets.token_hex(32))
+        try:
+            f.chmod(0o600)
+        except OSError:
+            pass
+    return bytes.fromhex(f.read_text().strip())
 
 
 def make_handler(site, port):
@@ -127,28 +167,48 @@ def make_handler(site, port):
         server_version = "Talentra"
         sys_version = ""
 
-        def send(self, code, body, kind="application/json; charset=utf-8", cache="no-store"):
+        def send(self, code, body, kind="application/json; charset=utf-8", cache="no-store", cookies=()):
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", cache)
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+            self.send_header("Referrer-Policy", "same-origin")
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+            for c in cookies:
+                self.send_header("Set-Cookie", c)
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
 
-        def answer(self, code, data):
-            self.send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+        def answer(self, code, data, cookies=()):
+            self.send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), cookies=cookies)
 
-        def call(self, name, q):
+        def cookie(self, name):
             try:
-                self.answer(200, getattr(site, name)(q))
-            except BadRequest as err:
-                self.answer(400, {"error": str(err)})
+                c = SimpleCookie(self.headers.get("Cookie", "")).get(name)
+            except CookieError:
+                return None
+            return c.value if c else None
+
+        def call(self, work):
+            """Runs the work and turns every kind of failure into an answer the page can show."""
+            try:
+                data, session = work()
+                cookies = []
+                if session:
+                    keep = "HttpOnly; SameSite=Strict; Path=/"
+                    cookies.append(f"{SESSION}={session['token']}; {keep}" + ("" if session["token"] else "; Max-Age=0"))
+                    if session["device"]:
+                        cookies.append(f"{DEVICE}={session['device']}; {keep}; Max-Age=31536000")
+                self.answer(200, data, cookies)
+            except SiteError as err:
+                self.answer(err.status, {"error": str(err), "code": err.code, "field": err.field})
             except profiles.NotFound as err:
                 self.answer(404, {"error": str(err)})
             except Error as err:
+                if err.errno == 1062:
+                    return self.answer(409, {"error": "This was saved already. Reload the page."})
                 print("  database:", err, flush=True)
                 self.answer(503, {"error": explain_error(err)})
             except (BrokenPipeError, ConnectionError):
@@ -167,8 +227,9 @@ def make_handler(site, port):
             if not self.local():
                 return
             url = urlsplit(self.path)
-            if url.path in GET:
-                return self.call(GET[url.path], {k: v[0] for k, v in parse_qs(url.query).items()})
+            if url.path.startswith("/api/"):
+                q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                return self.call(lambda: (site.read(url.path[5:], q, self.cookie(SESSION), ip_of(self)), None))
             path = (STATIC / (unquote(url.path).lstrip("/") or "index.html")).resolve()
             if STATIC not in path.parents or not path.is_file():
                 return self.answer(404, {"error": "Page not found."})
@@ -179,17 +240,23 @@ def make_handler(site, port):
         do_HEAD = do_GET
 
         def do_POST(self):
+            """Changes are only accepted from the site's own pages: JSON, with a matching Origin."""
             if not self.local():
                 return
-            size = self.headers.get("Content-Length", "0")
-            if self.path not in POST or not size.isdigit() or int(size) > 50_000:
+            size, origin = self.headers.get("Content-Length", "0"), self.headers.get("Origin", "")
+            if not self.path.startswith("/api/") or not size.isdigit() or int(size) > 200_000:
+                self.close_connection = True
                 return self.answer(404, {"error": "Not found."})
+            body = self.rfile.read(int(size))
+            if origin.removeprefix("http://").lower() not in allowed or not self.headers.get("Content-Type", "").startswith("application/json"):
+                return self.answer(403, {"error": "This request did not come from the Talentra pages."})
             try:
-                q = json.loads(self.rfile.read(int(size)) or b"{}")
-                q = {k: v for k, v in q.items() if isinstance(v, str)}
-            except (ValueError, AttributeError):
+                q = json.loads(body or b"{}")
+                if not isinstance(q, dict):
+                    raise ValueError
+            except ValueError:
                 return self.answer(400, {"error": "The request was not valid."})
-            self.call(POST[self.path], q)
+            self.call(lambda: site.write(self.path[5:], q, self.cookie(SESSION), self.cookie(DEVICE), self.headers.get("User-Agent", ""), ip_of(self)))
 
         def log_message(self, *args):
             pass
@@ -201,7 +268,7 @@ def main():
     ap = argparse.ArgumentParser(description="Start the Talentra website.")
     ap.add_argument("--host", default="127.0.0.1", help="MySQL server (default 127.0.0.1)")
     ap.add_argument("--db-port", type=int, default=3306, help="MySQL port (default 3306)")
-    ap.add_argument("--user", default="talentra_seed", help="MySQL user (default talentra_seed)")
+    ap.add_argument("--user", default="talentra_app", help="MySQL user (default talentra_app, made by setup_website.bat)")
     ap.add_argument("--database", default="talentra", help="talentra or talentra_smoke")
     ap.add_argument("--port", type=int, default=8000, help="website port (default 8000)")
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser")
@@ -222,6 +289,7 @@ def main():
         sys.exit(1)
     if not accounts:
         print(f"\nThe database {a.database} is empty. The site will start, but the pages stay empty until the sample data is loaded.")
+    auth.SITE_KEY = site_key()
     averages = Averages(db, HERE / ".cache", f"{a.host}_{a.db_port}")
     try:
         httpd = Server(("127.0.0.1", a.port), make_handler(Site(db, averages), a.port))

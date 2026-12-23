@@ -1,8 +1,11 @@
-"""Database access. Every connection is read-only and every query takes its values as parameters."""
+"""Database access. Pages read through read-only connections; every change goes through one transaction (`tx`).
+All values are passed as parameters, and all times are UTC."""
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import decimal
+import json
 import random
 import threading
 import time
@@ -40,6 +43,7 @@ class Database:
             try:
                 cur = conn.cursor(dictionary=True)
                 cur.execute("SET SESSION TRANSACTION READ ONLY")
+                cur.execute("SET time_zone='+00:00'")
                 cur.execute(sql, tuple(params))
                 out = [{k: _clean(v) for k, v in r.items()} for r in cur.fetchall()]
                 cur.close()
@@ -54,6 +58,31 @@ class Database:
     def value(self, sql, params=()):
         r = self.row(sql, params)
         return next(iter(r.values())) if r else None
+
+    @contextlib.contextmanager
+    def tx(self, actor=None, ip=None):
+        """One transaction: everything inside is saved together, or nothing is.
+        An error with `keep = True` still saves what was written, so that refused attempts stay in the logs."""
+        with self._slots:
+            conn = self._pool.get_connection()
+            try:
+                cur = conn.cursor(dictionary=True)
+                cur.execute("SET SESSION TRANSACTION READ WRITE")
+                cur.execute("SET time_zone='+00:00'")
+                conn.start_transaction(isolation_level="READ COMMITTED")       # the pool's connections commit by themselves otherwise
+                try:
+                    yield Tx(cur, actor, ip)
+                    conn.commit()
+                except BaseException as err:
+                    if getattr(err, "keep", False):
+                        conn.commit()
+                    else:
+                        conn.rollback()
+                    raise
+                finally:
+                    cur.close()
+            finally:
+                conn.close()
 
     def random_id(self, table, where="1=1", params=(), column="id"):
         """A random row id without sorting the whole table."""
@@ -84,6 +113,45 @@ class Database:
         return m
 
 
+class Tx:
+    """Statements inside one transaction."""
+
+    def __init__(self, cur, actor, ip):
+        self.cur, self.actor, self.ip = cur, actor, ip
+
+    def rows(self, sql, params=()):
+        self.cur.execute(sql, tuple(params))
+        return [{k: _clean(v) for k, v in r.items()} for r in self.cur.fetchall()]
+
+    row = Database.row
+    value = Database.value
+
+    def run(self, sql, params=()):
+        self.cur.execute(sql, tuple(params))
+        return self.cur.rowcount
+
+    def insert(self, table, **values):
+        """Add one row, with who created it, and return its id."""
+        values.setdefault("created_by", self.actor)
+        values.setdefault("updated_by", self.actor)
+        values = {k: json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v for k, v in values.items()}
+        self.cur.execute(f"INSERT INTO {table} ({','.join(values)}) VALUES ({marks(values)})", tuple(values.values()))
+        return self.cur.lastrowid
+
+    def update(self, table, row_id, **values):
+        values["updated_by"] = self.actor
+        self.cur.execute(f"UPDATE {table} SET {','.join(k + '=%s' for k in values)} WHERE id=%s", (*values.values(), row_id))
+
+    def audit(self, action, entity, entity_id=None, outcome="success", **details):
+        self.insert("audit_event", actor_user_id=self.actor, action_code=action, entity_name=entity, entity_id=entity_id,
+                    ip_address=self.ip, outcome=outcome, event_time=now(), details=details or None)
+
+
+def now():
+    """The current time in UTC, the way the database stores it."""
+    return dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, microsecond=0)
+
+
 def marks(items):
     """'%s,%s,%s' for an IN (...) list."""
     return ",".join(["%s"] * len(items))
@@ -93,8 +161,11 @@ def explain_error(err):
     """A plain sentence for the errors people actually meet."""
     code = getattr(err, "errno", None)
     return {
-        1045: "MySQL refused the login: wrong user name or password (error 1045).",
-        1044: "This MySQL user has no access to that database (error 1044).",
+        1142: "The website's MySQL user may not do this. Run setup_website.bat again (error 1142).",
+        1143: "The website's MySQL user may not do this. Run setup_website.bat again (error 1143).",
+        1205: "The database is busy with this record. Please try again (error 1205).",
+        1045: "MySQL refused the login: wrong user name or password (error 1045). If you have not run setup_website.bat yet, run it first.",
+        1044: "This MySQL user has no access to that database (error 1044). Run setup_website.bat for it first.",
         1049: "That database does not exist on this MySQL server (error 1049).",
         1146: "A Talentra table is missing. Load the schema file first (error 1146).",
         2003: "MySQL is not running or not reachable. Start the MySQL80 service (error 2003).",

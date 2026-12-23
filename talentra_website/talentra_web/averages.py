@@ -159,6 +159,11 @@ class Averages:
         self.running, self.checked = False, 0.0
         self._lock = threading.Lock()
 
+    @staticmethod
+    def close(a, b):
+        """True when the data grew by less than 2%, as in normal use of the site. Then the saved averages are still good."""
+        return bool(a and b) and len(a) == len(b) and a[0] == b[0] and all(abs(x - y) <= max(50, 0.02 * max(x, y)) for x, y in zip(a[1:], b[1:]))
+
     def fingerprint(self):
         return [VERSION] + [self.db.value(f"SELECT COALESCE(MAX(id),0) FROM {t}") for t in FINGERPRINT_TABLES]
 
@@ -173,13 +178,13 @@ class Averages:
     def _work(self, force):
         try:
             mark = self.fingerprint()
-            if not force and mark == self.mark:
+            if not force and self.close(mark, self.mark):
                 return
             if not force and self.mark is None and self.file.exists():
                 try:
                     saved = json.loads(self.file.read_text(encoding="utf-8"))
-                    if saved["mark"] == mark:
-                        self.data, self.mark = saved["data"], mark
+                    if self.close(saved["mark"], mark):
+                        self.data, self.mark = saved["data"], saved["mark"]
                         return
                 except (ValueError, KeyError, OSError):
                     pass

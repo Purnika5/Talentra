@@ -1,2 +1,4 @@
 .cache/
 __pycache__/
+.site_key
+.demo.json

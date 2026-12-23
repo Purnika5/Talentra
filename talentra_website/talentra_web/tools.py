@@ -221,11 +221,14 @@ def middle(values, share):
     return values[lo] + (values[hi] - values[lo]) * (pos - lo)
 
 
-def jobs(db, query, offset=0, size=8):
-    f, chips, unknown = understand(db, query)
+def jobs(db, query, offset=0, size=8, extra=None, extra_args=()):
+    """`extra` is a fixed condition from our own code, such as a job category."""
+    f, chips, unknown = understand(db, query) if query else ({}, [], [])
+    base = OPEN_JOBS + (f" AND ({extra})" if extra else "")
     where, args = _where(f)
+    args = [*extra_args, *args]
     found = db.rows("SELECT j.id, j.organisation_id org, j.min_salary lo, j.max_salary hi, j.currency_code cur, j.closing_date c, j.published_at p "
-                    + OPEN_JOBS + where, args)
+                    + base + where, args)
     today = dt.date.today().isoformat()
     found.sort(key=lambda r: r["p"] or "", reverse=True)
     found.sort(key=lambda r: bool(r["c"] and r["c"] < today))        # jobs that still take applications first
@@ -251,7 +254,7 @@ def jobs(db, query, offset=0, size=8):
         for key, label in dict((c[0], c[1]) for c in chips).items():
             less = {k: v for k, v in f.items() if k != key and not (key == "pay" and k in ("min", "max"))}
             w2, a2 = _where(less)
-            n = db.value("SELECT COUNT(*) " + OPEN_JOBS + w2, a2)
+            n = db.value("SELECT COUNT(*) " + base + w2, [*extra_args, *a2])
             if n:
                 out["hints"].append([label, n])
         out["hints"].sort(key=lambda h: -h[1])
