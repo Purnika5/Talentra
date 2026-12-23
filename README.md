@@ -8,6 +8,7 @@ MySQL 8 database for the Talentra Database Design Hackathon: a 98-table schema a
 | `talentra_seed_all_tables.py` | Fills all 98 tables, about 66 million rows at `--scale 1.0` |
 | `talentra_smoke_schema.sql` | Creates a separate `talentra_smoke` database for a small test run |
 | `RUN_STEPS.md` | Detailed steps for Windows, data volumes and known limits |
+| `WORKFLOW.md` | How the whole project works: every file, and its use in the frontend and backend |
 | `talentra_website/` | A website with login and pages for each role |
 
 ## Quick start
