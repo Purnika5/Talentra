@@ -8,6 +8,7 @@ MySQL 8 database for the Talentra Database Design Hackathon: a 98-table schema a
 | `talentra_seed_all_tables.py` | Fills all 98 tables, about 66 million rows at `--scale 1.0` |
 | `talentra_smoke_schema.sql` | Creates a separate `talentra_smoke` database for a small test run |
 | `RUN_STEPS.md` | Detailed steps for Windows, data volumes and known limits |
+| `talentra_website/` | A website that shows the data in the browser |
 
 ## Quick start
 
@@ -41,3 +42,7 @@ You need MySQL 8.0 and Python 3. The full run needs about 35 GB free on the driv
 If a run stops, repeat the same command with `--resume`. Use `--verify` to run the integrity checks without inserting anything.
 
 The script asks for the password at a hidden prompt, or reads it from the `TALENTRA_DB_PASSWORD` environment variable. Do not commit passwords.
+
+## Website
+
+After the data is loaded, double-click `start_website.bat` in the `talentra_website` folder and type the `talentra_seed` password. The site opens at http://127.0.0.1:8000. See `talentra_website/README.md` for the steps and for what each page shows.
