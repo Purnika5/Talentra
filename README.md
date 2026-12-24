@@ -2,7 +2,9 @@
 
 A MySQL 8 database for a job search and staffing platform, with a website on top. Made for the Talentra Database Design Hackathon.
 
-**[Project page](https://purnika5.github.io/Talentra/)** · **[Live demo](https://purnika5.github.io/Talentra/demo/)** · **[Documentation](#documentation)**
+**Website: https://purnika5.github.io/Talentra/demo/**
+
+**[Project page](https://purnika5.github.io/Talentra/)** · **[Documentation](#documentation)**
 
 [![Overview page of the data studio](docs/images/overview.png)](https://purnika5.github.io/Talentra/demo/)
 
@@ -77,7 +79,7 @@ python talentra_seed_all_tables.py --user talentra_seed --database talentra_smok
 .\START_TALENTRA.bat
 ```
 
-The site opens at http://127.0.0.1:8000. Choose a demo account; the setup window shows the password.
+Your browser opens the site by itself. Choose a demo account; the setup window shows the password. To see the project without installing anything, open https://purnika5.github.io/Talentra/demo/.
 
 > The upgrade makes the file `talentra_website/.contact_key`. Keep a copy: without it nobody can read the encrypted contacts. Git ignores it on purpose. Never publish it.
 

@@ -27,7 +27,7 @@ Run the setup once for each database. You can run it again at any time, for exam
 start_website.bat talentra_smoke
 ```
 
-Type the `talentra_app` password. The browser opens **http://127.0.0.1:8000**. Click **Log in**, then one of the demo accounts. Keep the black window open while you use the site.
+Type the `talentra_app` password. The browser opens the site by itself. (The public version is at **https://purnika5.github.io/Talentra/demo/**.) Click **Log in**, then one of the demo accounts. Keep the black window open while you use the site.
 
 ## If something goes wrong
 

@@ -86,7 +86,7 @@ The demo account names are saved in a small file called `.demo.json`, so the log
 
 ### Starting the site
 
-`start_website.bat` is used every time. It finds Python in the same way and starts `server.py`, which asks for the password of `talentra_app`, connects to MySQL and opens `http://127.0.0.1:8000` in the browser. The site runs for as long as the black window stays open.
+`start_website.bat` is used every time. It finds Python in the same way and starts `server.py`, which asks for the password of `talentra_app`, connects to MySQL and opens the site in the browser. The site runs for as long as the black window stays open.
 
 ### Other files in the folder
 
