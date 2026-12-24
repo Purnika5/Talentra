@@ -233,4 +233,7 @@ pre.code{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--pale);bord
 
 /* Bar of the demo */
 .demobar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:#dff57a;color:#00382f;padding:7px 16px;font-size:15px;font-weight:600}
-.demobar select{border:1.5px solid #00382f;border-radius:8px;background:#fff;min-height:34px;padding:0 8px}
+.demobar select,.demobar button{border:1.5px solid #00382f;border-radius:8px;background:#fff;color:#00382f;min-height:34px;padding:0 10px;font:inherit}
+.demobar button{cursor:pointer;background:none}
+.demobar .state{font-weight:400}
+.demobar .state[hidden]{display:none}

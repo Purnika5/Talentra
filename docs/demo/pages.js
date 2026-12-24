@@ -319,7 +319,7 @@ const login = () => show("Log in", "", () => api("demo"), d => {
     }
     await enter();
   }, h("a", { href: "#register" }, T("Register")));
-  fill(main, h("div", { class: "pair" }, section("Your account", "", f), d.rows.length > 0 && section("Demo accounts", "Click one, then type the demo password from the setup window.", h("div", { class: "demo" }, d.rows.map(x => h("button", { type: "button", onclick: () => { f.elements.email.value = x.email; f.elements.password.focus(); } }, h("b", {}, x.role), h("span", {}, x.about)))))));
+  fill(main, h("div", { class: "pair" }, section("Your account", "", f), d.rows.length > 0 && section("Demo accounts", "Click one, then log in. Any password works in this demo.", h("div", { class: "demo" }, d.rows.map(x => h("button", { type: "button", onclick: () => { f.elements.email.value = x.email; f.elements.password.value = "demo"; f.elements.password.focus(); } }, h("b", {}, x.role), h("span", {}, x.about)))))));
 });
 
 function register(kind) {

@@ -227,7 +227,7 @@ const hiringSimulator = (role = "") => show("Hiring simulator", "Plan a job befo
 });
 
 // ---------- performance ----------
-const performancePage = () => show("Performance", "The queries behind the busiest pages, timed on this computer with different example values.", () => api("performance"), d => {
+const performancePage = () => show("Performance", "The queries behind the busiest pages, timed on MySQL 8 with different example values.", () => api("performance"), d => {
   const cards = d.rows.map(r => { const out = h("div", {}, h("p", { class: "note" }, "Not measured yet.")); return { r, out, e: h("article", { class: "perf" }, h("div", {}, h("h3", {}, r.name), h("p", { class: "note" }, r.use), h("details", {}, h("summary", {}, "SQL"), h("pre", { class: "code" }, r.sql))), out) }; });
   const all = h("button", { type: "button", class: "go", onclick: async () => {
     all.disabled = true;

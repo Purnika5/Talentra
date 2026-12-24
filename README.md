@@ -8,7 +8,7 @@ A MySQL 8 database for a job search and staffing platform, with a website on top
 
 [![Overview page of the data studio](docs/images/overview.png)](https://purnika5.github.io/Talentra/demo/)
 
-All people, companies and numbers are synthetic. The demo is read-only and shows recorded answers; the full website runs on your own computer.
+All people, companies and numbers are synthetic. The online demo works like the real website: search, log in as nine roles, apply, post jobs and run SQL. It runs in your own browser on sample data, and your changes stay in your tab. The full version with MySQL runs on your own computer.
 
 ## What it does
 
@@ -101,6 +101,7 @@ Larger data and the full 66 million rows: [RUN_STEPS.md](RUN_STEPS.md). Problems
 | [Security design note](docket/docs/06_security_design_note.md) | Personal data, threat model, encryption |
 | [Performance and scale](docket/docs/07_performance_and_scale.md) | Measurements and estimate |
 | [Backlog status](docket/docs/08_backlog_status.md) | What is done and what is open |
+| [Online demo](demo_tools/README.md) | How the demo works without a server, and what is different |
 | [Test results](docket/results) | Written by the tools |
 
 ## Project structure
@@ -114,7 +115,7 @@ Talentra
 ├── START_TALENTRA.bat              starts the website
 ├── talentra_website/               Python server and pages, no framework
 ├── docket/                         upgrade SQL, tools, documents, test results
-└── docs/                           project page and read-only demo (GitHub Pages)
+└── docs/                           project page and online demo (GitHub Pages)
 ```
 
 **Built with** MySQL 8, Python (standard library, mysql-connector, cryptography), and plain HTML, CSS and JavaScript.

@@ -1,0 +1,2 @@
+Pyodide (Python for the browser): Mozilla Public License 2.0, https://github.com/pyodide/pyodide
+sqlglot (inside site.zip): MIT License, https://github.com/tobymao/sqlglot
