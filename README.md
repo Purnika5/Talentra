@@ -124,8 +124,6 @@ Talentra
 - Payments are test payments. Email addresses and phone numbers are not confirmed.
 - The Hindi and Telugu texts were not checked by a native speaker.
 
-## Credits
-
-The base schema, the data generator and the first version of the website come from [RA-2005/talentra-database](https://github.com/RA-2005/talentra-database); its history is kept in this repository. Added here: the data studio, the rules in the database, the encryption, the documents in `docket` and the demo. Claude, an AI assistant by Anthropic, was used to write code and documents.
+ 
 
 Font: [Inter Tight](talentra_website/static/fonts/OFL-LICENSE.txt), SIL Open Font Licence.
