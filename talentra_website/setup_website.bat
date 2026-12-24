@@ -15,10 +15,10 @@ pause
 exit /b 1
 
 :found
-"%PY%" -c "import mysql.connector" 2>nul
+"%PY%" -c "import mysql.connector, cryptography" 2>nul
 if errorlevel 1 (
-  echo Installing the MySQL package for Python, one time only...
-  "%PY%" -m pip install mysql-connector-python
+  echo Installing two packages for Python, one time only...
+  "%PY%" -m pip install mysql-connector-python cryptography
 )
 "%PY%" setup.py --database "%DB%"
 echo.

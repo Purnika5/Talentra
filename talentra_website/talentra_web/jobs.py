@@ -66,7 +66,10 @@ def job(me, q, db):
                "LEFT JOIN city c ON c.id=j.city_id LEFT JOIN work_type w ON w.id=j.work_type_id LEFT JOIN employment_type e ON e.id=j.employment_type_id "
                "LEFT JOIN language l ON l.id=j.content_language_id WHERE j.id=%s AND j.deleted_at IS NULL", (jid,))
     mine = j and me.org_id == j["org_id"]
-    if not j or (not mine and not me.staff and j["state"] != "published"):
+    # A closed job leaves the job search. The people who applied for it, or who source for it, can still open it.
+    part = j and ((me.candidate and db.value("SELECT 1 FROM job_application WHERE job_requirement_id=%s AND candidate_profile_id=%s", (jid, me.candidate)))
+                  or ("consultant" in me.roles and db.value("SELECT 1 FROM sourcing_request WHERE job_requirement_id=%s AND consultant_user_id=%s LIMIT 1", (jid, me.id))))
+    if not j or (not mine and not me.staff and not part and j["state"] != "published"):
         raise NotFound("This job is not on Talentra.")
     j["skills"] = db.rows("SELECT s.skill_name name, k.is_mandatory must FROM job_skill k JOIN skill s ON s.id=k.skill_id WHERE k.job_requirement_id=%s ORDER BY k.is_mandatory DESC, name", (jid,))
     j["questions"] = questions(db, jid)

@@ -19,7 +19,7 @@ BAND_NAMES = ["freshers", "candidates with under 3 years of experience",
 GOOD = "('shortlisted','interview','offered','joined')"
 FINGERPRINT_TABLES = ["user_account", "job_requirement", "job_application", "interview", "gig_rating", "wallet_ledger",
                       "application_status_history", "candidate_skill", "profile_view_history", "audit_event", "fact_gig"]
-VERSION = 1
+VERSION = 2
 
 
 def pct(a, b):
@@ -147,8 +147,13 @@ def platform(db):
     }
 
 
+def kpis(db):
+    from .studio import work_out
+    return work_out(db)
+
+
 PARTS = [("platform", platform), ("gig", gig), ("company", recruiter_and_employer), ("consultant", consultant),
-         ("candidate", candidate), ("college", college)]
+         ("candidate", candidate), ("college", college), ("kpis", kpis)]
 
 
 class Averages:

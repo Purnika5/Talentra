@@ -33,7 +33,7 @@ except ImportError:
     print(f'  "{sys.executable}" -m pip install mysql-connector-python')
     sys.exit(1)
 
-from talentra_web import admin, auth, campus, candidate, common, company, consultant, gigs, insight, jobs, people, profiles  # noqa: F401  (they register their routes)
+from talentra_web import admin, auth, campus, candidate, common, company, consultant, gigs, insight, jobs, people, profiles, studio  # noqa: F401  (they register their routes)
 from talentra_web.averages import Averages
 from talentra_web.core import ROUTES, Bad, Forbidden, NeedLogin, NotFound, SiteError
 from talentra_web.db import Database, Error, explain_error
@@ -210,7 +210,7 @@ def make_handler(site, port):
                 if err.errno == 1062:
                     return self.answer(409, {"error": "This was saved already. Reload the page."})
                 print("  database:", err, flush=True)
-                self.answer(503, {"error": explain_error(err)})
+                self.answer(409 if err.errno == 1644 else 503, {"error": explain_error(err)})
             except (BrokenPipeError, ConnectionError):
                 pass
             except Exception:

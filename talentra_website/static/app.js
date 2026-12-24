@@ -7,15 +7,15 @@ const NAV = [                                       // address, label, who sees 
   ["my-jobs", "Our jobs", () => me.org && can("job.edit_own_org") && !me.staff], ["find", "Find candidates", () => can("candidate.search") && !me.staff], ["consultants", "Consultants", () => me.org && can("sourcing.respond") && !me.staff], ["my-gigs", "Our gigs", () => me.org && can("gig.post") && !me.staff],
   ["sourcing", "My requests", () => can("sourcing.request") && !me.staff], ["team", "Team", () => me.org && can("org.manage_users") && !me.staff], ["students", "Students", () => can("campus.manage_drives") && !me.staff],
   ["wallet", "Wallet", () => can("job.post", "candidate.download_profile") && !me.staff],
-  ["orgs", "Companies", () => can("org.verify")], ["users", "Users", () => me.staff], ["all-tickets", "Support tickets", () => can("support.manage")], ["audit", "Audit trail", () => can("audit.read")], ["master", "Fixed lists", () => can("admin.manage_master_data")], ["platform", "Platform", () => me.staff],
+  ["overview", "Data studio", () => me.staff], ["orgs", "Companies", () => can("org.verify")], ["users", "Users", () => me.staff], ["all-tickets", "Support tickets", () => can("support.manage")], ["audit", "Audit trail", () => can("audit.read")], ["master", "Fixed lists", () => can("admin.manage_master_data")], ["platform", "Platform", () => me.staff],
   ["numbers", "Numbers", () => me.id && numberPages().length], ["smart-tools", "Smart tools", () => !me.staff], ["support", "Help", () => !me.staff]];
 /** The first page after signing in. */
-const start = () => me.staff ? "orgs" : me.org && can("job.edit_own_org") ? "my-jobs" : can("campus.manage_drives") ? "students" : can("sourcing.request") ? "sourcing" : me.gig && !me.candidate ? "gig-profile" : "home";
+const start = () => me.staff ? "overview" : me.org && can("job.edit_own_org") ? "my-jobs" : can("campus.manage_drives") ? "students" : can("sourcing.request") ? "sourcing" : me.gig && !me.candidate ? "gig-profile" : "home";
 
 const ROUTE = { home, jobs, job, company, applications, profile, resume, tests, alerts, blocks, "my-jobs": myJobs, "post-job": postJob, applicants, find, candidate, consultants, sourcing, team, students, gigs, "gig-profile": gigProfile, "my-gigs": myGigs, wallet, notifications, support, account, login, register,
-  orgs: (s, q) => orgs(s === "find" ? "pending" : s, q), users, audit, "all-tickets": allTickets, master, platform, "smart-tools": smartTools,
+  orgs: (s, q) => orgs(s === "find" ? "pending" : s, q), users, audit, "all-tickets": allTickets, master, platform, overview, kpis: stakeholderKpis, sql: sqlWorkspace, tables: tableExplorer, schema: schema3d, simulator: hiringSimulator, performance: performancePage, "smart-tools": smartTools,
   numbers: (role, id) => { const l = numberPages(); if (!l.length) { showError(Object.assign(new Error("Please log in first."), { status: 401 })); return; } person(l.some(p => p[0] === role) ? role : l[0][0], id); } };
-const PARENT = { job: "jobs", resume: "profile", tests: "profile", alerts: "profile", blocks: "profile", "post-job": "my-jobs", applicants: "my-jobs", candidate: "find", "gig-profile": "gigs" };
+const PARENT = { job: "jobs", resume: "profile", tests: "profile", alerts: "profile", blocks: "profile", "post-job": "my-jobs", applicants: "my-jobs", candidate: "find", "gig-profile": "gigs", kpis: "overview", sql: "overview", tables: "overview", schema: "overview", simulator: "overview", performance: "overview" };
 
 function drawNav() {
   const here = location.hash.slice(1).split("/")[0] || start();

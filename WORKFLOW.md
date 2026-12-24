@@ -100,7 +100,7 @@ The site is a single page. The browser loads `index.html` once, and JavaScript t
 
 ### index.html
 
-This is the frame of the site. It holds the top bar, the menu area, the search box, an empty main area and the footer. It loads the style sheet and then the four JavaScript files in a fixed order: `ui.js`, `insight.js`, `pages.js` and `app.js`. The order matters, because the later files use functions from the earlier ones.
+This is the frame of the site. It holds the top bar, the menu area, the search box, an empty main area and the footer. It loads the style sheet and then the five JavaScript files in a fixed order: `ui.js`, `insight.js`, `pages.js`, `studio.js` and `app.js`. The order matters, because the later files use functions from the earlier ones.
 
 ### style.css
 
@@ -191,6 +191,8 @@ The server only accepts requests from its own pages on the same computer.
 
 **`profiles.py`** collects the figures for one candidate, recruiter, company, consultant, gig worker or college.
 
+**`studio.py`** is the backend of the Data studio for admins: the KPIs, the read-only SQL workspace, the table explorer, the 3D schema, the hiring simulator and the performance page. Its pages are in `static/studio.js`.
+
 **`averages.py`** works out the averages that those figures are compared with. This reads millions of rows, so it runs in the background and saves the result in a `.cache` folder. It starts again only when the amount of data has clearly changed.
 
 **`tools.py`** holds the logic of the smart tools: understanding a job search typed in everyday words, checking a recruiter's phone number, showing usual salaries, and scoring a message for signs of a scam. These tools use fixed rules and SQL, not AI.
@@ -213,6 +215,7 @@ Every action follows the same path: a screen in the frontend, `api()` in `ui.js`
 | Wallet | Employer, recruiter, consultant | `pages.js` | `common.py` | `wallet`, `wallet_ledger`, `invoice` |
 | Companies, users, audit trail | Admin | `pages.js` | `admin.py` | `organisation`, `audit_event` |
 | Numbers and platform | Logged-in users; platform for admins | `insight.js` | `insight.py`, `profiles.py`, `averages.py` | Many tables, read only |
+| Data studio | Admins | `studio.js` | `studio.py`, `averages.py`, `db.py` | All tables, read only |
 | Smart tools | Everyone except admins | `insight.js` | `insight.py`, `tools.py` | `recruiter_mapping`, `job_requirement` |
 
 ### Example 1: logging in
@@ -256,5 +259,5 @@ Some parts are left out on purpose or still open:
 - Daily and weekly job alerts arrive at once, like instant ones.
 - Community posts and referrals have tables but no pages.
 - The Hindi and Telugu labels cover the main buttons and forms. A native speaker should check them.
-- The device limit and the gig booking check are enforced by the website, not by MySQL itself. A program that writes to the database directly would bypass them.
-- The design documents, the set of 12 queries, the speed tests and the backup test that the hackathon docket asks for are still to be done.
+- Before `UPGRADE_DATABASE.bat` has run, the device limit and the gig booking check are enforced by the website only. Afterwards MySQL enforces them as well.
+- The design documents, the query set, the speed tests and the backup test that the hackathon docket asks for are in the `docket` folder. `docket/docs/08_backlog_status.md` lists what is still open.

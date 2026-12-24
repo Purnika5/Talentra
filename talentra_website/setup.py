@@ -38,7 +38,7 @@ APP = "talentra_app"
 ADD_ONLY = ["audit_event", "login_attempt", "wallet_ledger", "credit_consumption", "application_status_history", "profile_view_history", "profile_download_history", "candidate_job_activity",
             "candidate_assessment", "payment_order", "invoice", "user_role", "organisation_location", "questionnaire", "questionnaire_question", "outreach_batch", "outreach_recipient", "gig_rating", "notification"]
 ADD_CHANGE = ["user_account", "credential", "user_preference", "consent_record", "registered_device", "user_session", "organisation", "organisation_identifier", "organisation_user", "recruiter_mapping",
-              "subscription_licence", "subscription_period", "licence_seat", "wallet", "candidate_profile", "resume_version", "job_requirement", "job_application", "interview", "job_offer", "employer_shortlist", "job_alert_preference",
+              "subscription_licence", "subscription_period", "licence_seat", "wallet", "candidate_profile", "candidate_contact", "resume_version", "job_requirement", "job_application", "interview", "job_offer", "employer_shortlist", "job_alert_preference",
               "sourcing_request", "sourcing_shortlist", "gig_worker_profile", "gig_request", "gig_application", "gig_assignment", "notification_delivery", "support_ticket"]
 ADD_REMOVE = ["candidate_skill", "candidate_language", "candidate_education", "candidate_experience", "candidate_project", "job_skill", "gig_service", "gig_availability", "gig_worker_list", "block_list"]
 CHANGE_ONLY = ["city", "job_role", "skill", "industry", "qualification"]

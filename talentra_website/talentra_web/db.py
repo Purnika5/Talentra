@@ -6,12 +6,15 @@ import contextlib
 import datetime as dt
 import decimal
 import json
+import math
 import random
 import threading
 import time
 
 import mysql.connector
 from mysql.connector import pooling
+
+from .core import Bad
 
 
 def _clean(value):
@@ -24,6 +27,25 @@ def _clean(value):
     return value
 
 
+def _show(value):
+    """Like _clean, but bytes that are not text are shown as 0x…, and very long texts are cut."""
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = bytes(value).decode("utf-8")
+            if not value.isprintable():
+                raise ValueError
+        except ValueError:
+            return "0x" + bytes(value if isinstance(value, (bytes, bytearray)) else value.encode()).hex()[:80]
+    value = _clean(value)
+    if isinstance(value, int) and abs(value) > 2 ** 53:
+        return str(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if value is not None and not isinstance(value, (int, float, str)):
+        value = str(value)
+    return value[:500] + "…" if isinstance(value, str) and len(value) > 500 else value
+
+
 class Database:
     def __init__(self, host, port, user, password, database):
         self.name = database
@@ -32,6 +54,8 @@ class Database:
             pool_name="talentra_web", pool_size=8, host=host, port=port, user=user, password=password,
             database=database, charset="utf8mb4", collation="utf8mb4_0900_ai_ci", autocommit=True,
             connection_timeout=10)
+        self._address = dict(host=host, port=port, user=user, password=password, database=database, charset="utf8mb4", collation="utf8mb4_0900_ai_ci", connection_timeout=10, use_pure=True)
+        self._studio = threading.BoundedSemaphore(3)
         self._masters = None
         self._masters_at = 0.0
         self._lock = threading.Lock()
@@ -60,6 +84,51 @@ class Database:
         return next(iter(r.values())) if r else None
 
     @contextlib.contextmanager
+    def _alone(self, seconds):
+        """A connection of its own for the data studio. It can only read, and MySQL stops a statement after the given seconds."""
+        if not self._studio.acquire(timeout=15):
+            raise Bad("Other queries are still running. Please try again in a moment.")
+        try:
+            conn = mysql.connector.connect(**self._address)
+            try:
+                cur = conn.cursor()
+                cur.execute("SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES', time_zone='+00:00', information_schema_stats_expiry=0, group_concat_max_len=100000")
+                cur.execute(f"SET SESSION max_execution_time={int(seconds * 1000)}")
+                cur.execute("SET SESSION TRANSACTION READ ONLY")
+                cur.execute("START TRANSACTION READ ONLY")
+                yield conn, cur
+            finally:
+                conn.shutdown()                 # drops the connection at once, also when rows are left
+        finally:
+            self._studio.release()
+
+    def read_only(self, sql, top, seconds=10):
+        """Column names, at most `top` rows, and whether there were more."""
+        with self._alone(seconds) as (conn, cur):
+            cur.execute(f"SET SESSION sql_select_limit={int(top) + 1}")
+            cur.execute(sql)
+            rows = cur.fetchmany(top + 1) if cur.description else []
+            heads = [d[0] for d in cur.description or []]
+            return heads, [[_show(v) for v in r] for r in rows[:top]], len(rows) > top
+
+    def measure(self, sql, args, runs, seconds):
+        """Run a query several times. Returns the times in milliseconds and the plan."""
+        with self._alone(10) as (conn, cur):
+            cur.execute(sql, args[0])           # warm up, not counted
+            cur.fetchall()
+            ms, end = [], time.perf_counter() + seconds
+            for i in range(runs):
+                start = time.perf_counter()
+                cur.execute(sql, args[i % len(args)])
+                cur.fetchall()
+                ms.append((time.perf_counter() - start) * 1000)
+                if time.perf_counter() > end:
+                    break
+            cur.execute("EXPLAIN FORMAT=TRADITIONAL " + sql, args[0])
+            heads = [d[0] for d in cur.description]
+            return ms, [dict(zip(heads, r)) for r in cur.fetchall()]
+
+    @contextlib.contextmanager
     def tx(self, actor=None, ip=None):
         """One transaction: everything inside is saved together, or nothing is.
         An error with `keep = True` still saves what was written, so that refused attempts stay in the logs."""
@@ -68,7 +137,7 @@ class Database:
             try:
                 cur = conn.cursor(dictionary=True)
                 cur.execute("SET SESSION TRANSACTION READ WRITE")
-                cur.execute("SET time_zone='+00:00'")
+                cur.execute("SET time_zone='+00:00', @talentra_app=1")        # the website writes its own audit rows
                 conn.start_transaction(isolation_level="READ COMMITTED")       # the pool's connections commit by themselves otherwise
                 try:
                     yield Tx(cur, actor, ip, self.masters)
@@ -160,6 +229,8 @@ def marks(items):
 def explain_error(err):
     """A plain sentence for the errors people actually meet."""
     code = getattr(err, "errno", None)
+    if code == 1644:                            # a rule of docket/talentra_docket_upgrade.sql refused the change
+        return f"The database refused this: {err.msg}."
     return {
         1142: "The website's MySQL user may not do this. Run setup_website.bat again (error 1142).",
         1143: "The website's MySQL user may not do this. Run setup_website.bat again (error 1143).",

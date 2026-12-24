@@ -1,6 +1,6 @@
 # Talentra: fill all 98 tables (Windows run steps)
 
-Files in `D:\talencia_internship`:
+Files in the project folder:
 
 | File | What it is |
 |---|---|
@@ -21,19 +21,19 @@ Time and space: on a test machine it ran at about 40,000 to 50,000 rows a second
 Press the Windows key, type `cmd`, press Enter. Then paste:
 
 ```
-cd /d D:\talencia_internship
+cd /d "%USERPROFILE%\Desktop\Talentra"
 ```
 
 Make sure the MySQL library is installed (safe to run again):
 
 ```
-"C:\Users\Dell\AppData\Local\Programs\Python\Python311\python.exe" -m pip install mysql-connector-python
+python -m pip install mysql-connector-python
 ```
 
 ## Step 2. Create the smoke-test database (MySQL Workbench, as root)
 
 1. Open MySQL Workbench and connect to **Local instance MySQL80** as `root`.
-2. Menu **File > Open SQL Script...** and choose `D:\talencia_internship\talentra_smoke_schema.sql`.
+2. Menu **File > Open SQL Script...** and choose `talentra_smoke_schema.sql`.
 3. Click the yellow lightning bolt (Execute all).
 4. You should see green ticks. This creates `talentra_smoke` and gives `talentra_seed` SELECT and INSERT on it. Your real `talentra` database is not touched.
 
@@ -42,7 +42,7 @@ Make sure the MySQL library is installed (safe to run again):
 Back in Command Prompt. Check first (inserts nothing):
 
 ```
-"C:\Users\Dell\AppData\Local\Programs\Python\Python311\python.exe" talentra_seed_all_tables.py --user talentra_seed --database talentra_smoke --scale 0.001 --preflight-only
+python talentra_seed_all_tables.py --user talentra_seed --database talentra_smoke --scale 0.001 --preflight-only
 ```
 
 Type the `talentra_seed` password at the prompt and press Enter. The letters stay invisible while you type; that is normal.
@@ -51,7 +51,7 @@ It should end with `Preflight passed. No rows were inserted.`
 Then run it:
 
 ```
-"C:\Users\Dell\AppData\Local\Programs\Python\Python311\python.exe" talentra_seed_all_tables.py --user talentra_seed --database talentra_smoke --scale 0.001
+python talentra_seed_all_tables.py --user talentra_seed --database talentra_smoke --scale 0.001
 ```
 
 It should end with `ALL TABLES COMPLETE`, a table of row counts, and **INTEGRITY CHECKS where every "must be 0" line shows 0**.
@@ -62,7 +62,7 @@ It should end with `ALL TABLES COMPLETE`, a table of row counts, and **INTEGRITY
 ## Step 4. Check the real `talentra` database
 
 ```
-"C:\Users\Dell\AppData\Local\Programs\Python\Python311\python.exe" talentra_seed_all_tables.py --user talentra_seed --database talentra --scale 1.0 --preflight-only
+python talentra_seed_all_tables.py --user talentra_seed --database talentra --scale 1.0 --preflight-only
 ```
 
 - If it says `Preflight passed`, go to Step 5.
@@ -77,7 +77,7 @@ It should end with `ALL TABLES COMPLETE`, a table of row counts, and **INTEGRITY
 Plug in the charger and stop the laptop from sleeping, then:
 
 ```
-"C:\Users\Dell\AppData\Local\Programs\Python\Python311\python.exe" talentra_seed_all_tables.py --user talentra_seed --database talentra --scale 1.0
+python talentra_seed_all_tables.py --user talentra_seed --database talentra --scale 1.0
 ```
 
 It prints progress every few seconds. When it finishes it prints the row counts and the integrity checks.
@@ -85,7 +85,7 @@ It prints progress every few seconds. When it finishes it prints the row counts 
 **If it stops for any reason** (Ctrl+C, sleep, power cut, error), committed batches are kept. Run the same command with `--resume` added:
 
 ```
-"C:\Users\Dell\AppData\Local\Programs\Python\Python311\python.exe" talentra_seed_all_tables.py --user talentra_seed --database talentra --scale 1.0 --resume
+python talentra_seed_all_tables.py --user talentra_seed --database talentra --scale 1.0 --resume
 ```
 
 Always use the same `--scale` and `--database` when resuming.
@@ -93,7 +93,7 @@ Always use the same `--scale` and `--database` when resuming.
 ## Step 6. Check the result any time (inserts nothing)
 
 ```
-"C:\Users\Dell\AppData\Local\Programs\Python\Python311\python.exe" talentra_seed_all_tables.py --user talentra_seed --database talentra --scale 1.0 --verify
+python talentra_seed_all_tables.py --user talentra_seed --database talentra --scale 1.0 --verify
 ```
 
 ## Step 7. Optional clean-up (Workbench, as root)

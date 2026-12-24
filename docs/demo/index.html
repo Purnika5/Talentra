@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talentra demo</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" id="skip">Skip to the page</a>
+<header class="top">
+  <div class="wrap">
+    <div class="bar">
+      <a class="brand" href="#home"><img src="logo.svg" alt="" width="34" height="34">Talentra</a>
+      <div id="who"></div>
+    </div>
+    <nav id="nav" aria-label="Pages"></nav>
+    <form id="search" role="search" autocomplete="off">
+      <label class="hide" for="q">Search companies</label>
+      <input id="q" type="search" placeholder="Search companies" maxlength="80">
+      <button id="search-go">Search</button>
+      <div id="found" hidden></div>
+    </form>
+    <div id="hero" aria-live="polite"></div>
+  </div>
+</header>
+<main id="main" class="wrap" tabindex="-1"></main>
+<footer class="wrap"><p id="foot">Sample data from the Talentra database.</p></footer>
+<div id="toast" role="status" hidden></div>
+<noscript><p class="wrap">Please turn on JavaScript to use this site.</p></noscript>
+<script src="demo.js"></script>
+<script src="ui.js"></script>
+<script src="insight.js"></script>
+<script src="pages.js"></script>
+<script src="studio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

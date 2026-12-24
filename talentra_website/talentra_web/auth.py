@@ -8,6 +8,7 @@ import os
 import secrets
 
 from .core import Bad, Forbidden, NeedLogin, NotFound, Person, choice, day, email, lookup, need_org, notify, phone, route, text, whole, yes
+from . import vault
 from .db import marks, now
 
 IDLE = dt.timedelta(hours=12)              # a session without activity for this long has expired and no longer counts
@@ -216,6 +217,8 @@ def register_candidate(tx, q):
     city = lookup(tx, "city", whole(q, "city_id", "City", required=False), "a city", "city_id", required=False)
     cid = tx.insert("candidate_profile", user_account_id=uid, first_name=first, last_name=last, current_city_id=city, total_experience_months=0,
                     profile_visibility="limited", completion_score=10, resume_visibility=True)
+    vault.save(tx, cid, "email", email(q), primary=True)
+    vault.save(tx, cid, "phone", tx.value("SELECT phone_e164 FROM user_account WHERE id=%s", (uid,)))
     if yes(q, "gig"):
         tx.insert("gig_worker_profile", user_account_id=uid, is_active=True)
     consents(tx, uid, q)

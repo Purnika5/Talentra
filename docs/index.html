@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talentra: a hiring platform database</title>
+<meta name="description" content="A MySQL database with 114 tables for a job and gig platform, with rules enforced in the database, 24 KPIs and a working website.">
+<link rel="icon" href="demo/logo.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Inter Tight";src:url(fonts/inter-tight-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--deep:#00382f;--lime:#dff57a;--mist:#bfd8d0;--ink:#10201c;--soft:#54655f;--line:#dbe4e0;--pale:#eef4f1}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:17px/1.55 "Inter Tight","Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1080px;margin:auto;padding-inline:max(18px,4vw)}h1,h2,h3,p,ul{margin:0}a{color:inherit}:focus-visible{outline:3px solid #ff6f59;outline-offset:3px}
+header{background:var(--deep);color:#fff;padding-block:26px 0;overflow:hidden}
+.brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:21px}
+.top{display:flex;justify-content:space-between;align-items:center}.top a{color:var(--mist);text-decoration:none}.top a:hover{color:#fff}
+h1{font-size:clamp(36px,6vw,64px);line-height:1.04;letter-spacing:-.025em;max-width:15ch;margin-top:64px;text-wrap:balance}
+.lead{color:var(--mist);font-size:20px;max-width:56ch;margin-top:20px}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 54px}.go{display:inline-flex;align-items:center;min-height:50px;padding:0 24px;border-radius:10px;font-weight:650;text-decoration:none;background:var(--lime);color:var(--deep)}.go:hover{background:#cfe85c}
+.go.line{background:none;color:#fff;border:1.5px solid #ffffff70}.go.line:hover{border-color:#fff}
+.shot{display:block;width:100%;height:auto;border-radius:12px 12px 0 0;border:1px solid #ffffff30;border-bottom:0}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding-block:44px;border-bottom:1px solid var(--line)}.nums b{display:block;font-size:clamp(28px,4vw,42px);line-height:1.1;letter-spacing:-.02em}.nums span{color:var(--soft)}
+section{padding-block:60px}section+section{border-top:1px solid var(--line)}h2{font-size:31px;letter-spacing:-.015em;line-height:1.15;max-width:24ch}h3{font-size:19px}
+.two{display:grid;grid-template-columns:5fr 7fr;gap:26px 56px;align-items:start}.two.flip{grid-template-columns:7fr 5fr}.two.flip img{order:-1}.two img{width:100%;height:auto;border:1px solid var(--line);border-radius:12px}.two p{color:var(--soft);margin-top:12px}
+dl{margin:28px 0 0}dl div{display:grid;grid-template-columns:minmax(0,17em) 1fr;gap:6px 30px;border-top:1px solid var(--line);padding:14px 0}dt{font-weight:650}dd{margin:0;color:var(--soft)}
+.docs{list-style:none;padding:0;margin-top:26px;columns:2;column-gap:56px}.docs li{break-inside:avoid;border-top:1px solid var(--line);padding:12px 0}.docs a{font-weight:650}.docs span{display:block;color:var(--soft);font-size:15.5px}
+pre{background:var(--pale);border-radius:12px;padding:20px;overflow-x:auto;font:15px/1.6 Consolas,Menlo,monospace;margin:22px 0 0}
+footer{background:var(--pale);padding-block:34px;color:var(--soft);font-size:15.5px}footer p+p{margin-top:8px}
+@media(max-width:760px){.two,.two.flip{grid-template-columns:1fr}.two.flip img{order:0}.nums{grid-template-columns:1fr 1fr}.docs{columns:1}dl div{grid-template-columns:1fr}h1{margin-top:40px}section{padding-block:44px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><div class="brand"><img src="demo/logo.svg" alt="" width="32" height="32">Talentra</div><a href="https://github.com/Purnika5/Talentra">Code on GitHub</a></div>
+  <h1>One database for jobs, gigs and the people behind them</h1>
+  <p class="lead">Talentra is a MySQL 8 database for a job search and staffing platform, with a website on top. The rules that matter live in the database itself.</p>
+  <div class="row"><a class="go" href="demo/">Open the demo</a><a class="go line" href="https://github.com/Purnika5/Talentra#run-it-on-your-computer">Run it yourself</a></div>
+  <a href="demo/"><img class="shot" src="images/overview.png" width="1920" height="1200" alt="The overview page of the data studio, with the number of tables, foreign keys and rows, and key results"></a>
+</div></header>
+<main>
+  <div class="wrap nums"><div><b>114</b><span>tables</span></div><div><b>159</b><span>foreign keys</span></div><div><b>24</b><span>KPIs with their SQL</span></div><div><b>63</b><span>rule tests, all passed</span></div></div>
+  <section><div class="wrap two"><div><h2>KPIs for everyone involved</h2><p>Candidates, employers, consultants, gig workers, colleges, finance and the platform team each get their own numbers. Every KPI shows what it means and the SQL behind it.</p></div><img src="images/kpis.png" width="1920" height="1200" loading="lazy" alt="Stakeholder KPIs, grouped by candidates and employers"></div></section>
+  <section><div class="wrap two flip"><div><h2>See how the tables connect</h2><p>Turn the model, zoom in, and choose a table to follow its links. The same tables can be opened one by one, with columns, keys and sample rows.</p></div><img src="images/schema.png" width="1920" height="1200" loading="lazy" alt="Three-dimensional model of the tables with the hiring module highlighted"></div></section>
+  <section><div class="wrap"><h2>MySQL says no, whoever asks</h2>
+    <dl><div><dt>Logs and ledgers only grow</dt><dd>Audit trail, wallet and histories refuse every change and every delete.</dd></div>
+    <div><dt>No worker is booked twice</dt><dd>The worker's row is locked while the time is checked. Two bookings at the same moment cannot both succeed.</dd></div>
+    <div><dt>Device limits hold</dt><dd>Ten logins at once with a limit of two open exactly two sessions.</dd></div>
+    <div><dt>Blocked means invisible</dt><dd>A company that a candidate blocked cannot view, download, shortlist or contact that person.</dd></div>
+    <div><dt>Contacts are encrypted</dt><dd>AES-256, with the key outside the database.</dd></div></dl></div></section>
+  <section><div class="wrap"><h2>Documentation</h2>
+    <ul class="docs">
+      <li><a href="https://github.com/Purnika5/Talentra/blob/main/docket/docs/01_design_decisions.md">Design decisions</a><span>Why MySQL, why gigs have their own tables, what we gave up</span></li>
+      <li><a href="https://github.com/Purnika5/Talentra/blob/main/docket/docs/02_data_dictionary.md">Data dictionary</a><span>Every table, column, key and rule</span></li>
+      <li><a href="https://github.com/Purnika5/Talentra/blob/main/docket/docs/03_rule_compliance.md">Rule compliance</a><span>Data standards and recorded deviations</span></li>
+      <li><a href="https://github.com/Purnika5/Talentra/blob/main/docket/docs/04_integration_boundaries.md">Integration boundaries</a><span>Payments, identity checks, messages and more</span></li>
+      <li><a href="https://github.com/Purnika5/Talentra/blob/main/docket/docs/05_competitor_benchmark.md">Benchmark</a><span>Compared with Naukri, Monster and LinkedIn</span></li>
+      <li><a href="https://github.com/Purnika5/Talentra/blob/main/docket/docs/06_security_design_note.md">Security</a><span>Personal data, threats and controls</span></li>
+      <li><a href="https://github.com/Purnika5/Talentra/blob/main/docket/docs/07_performance_and_scale.md">Performance</a><span>Measured on small data, with its limits</span></li>
+      <li><a href="https://github.com/Purnika5/Talentra/blob/main/WORKFLOW.md">How it works</a><span>Every file, frontend and backend</span></li>
+    </ul></div></section>
+</main>
+<footer><div class="wrap"><p>All people, companies and numbers are made up by a data generator. The demo shows recorded answers and saves nothing.</p><p>Made for the Talentra Database Design Hackathon. Based on <a href="https://github.com/RA-2005/talentra-database">talentra-database by RA-2005</a>. Font: Inter Tight, SIL Open Font Licence.</p></div></footer>
+</body>
+</html>

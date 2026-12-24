@@ -10,7 +10,7 @@ Load the sample data first (`RUN_STEPS.md`) and wait until the generator has fin
 2. Open Command Prompt and run this, with the path of this folder on your computer. Leave out `talentra_smoke` to use the full database `talentra`.
 
    ```
-   cd /d D:\talencia_internship\talentra_website
+   cd /d "%USERPROFILE%\Desktop\Talentra\talentra_website"
    setup_website.bat talentra_smoke
    ```
 
@@ -53,7 +53,23 @@ The rights come from the tables `role_permission` and `permission`.
 | Recruiter | The same for the jobs of the own company, without team, recharge and consultant requests |
 | Consultant | Ask to source for jobs that are open to consultants, propose candidates |
 | Placement Officer | See and write to the students of the own college, college numbers |
-| Admin, Super Admin | Verify companies, suspend users, tickets, audit trail, fixed lists, all numbers |
+| Admin, Super Admin | The Data studio (see below), verify companies, suspend users, tickets, audit trail, fixed lists, all numbers |
+
+## Data studio
+
+Log in as Admin or Super Admin. The first page is the Data studio, with these sections:
+
+| Section | What it does |
+|---|---|
+| Overview | Tables, foreign keys, rows and the most important results |
+| Stakeholder KPIs | 24 KPIs for candidates, employers, consultants, gig work, colleges, finance and the platform team, each with its meaning and SQL |
+| SQL workspace | Your own queries, read-only, for at most 10 seconds and 500 rows, with a CSV download |
+| Table explorer | Columns, keys, links and sample rows of all tables |
+| 3D schema | All tables and foreign keys as a model that you can turn |
+| Hiring simulator | The chance to fill a job, from the real share of people who reach each step |
+| Performance | 12 important queries, timed up to 30 times, with the index that MySQL uses |
+
+The SQL workspace accepts one reading statement at a time, in a read-only transaction. Tables with passwords, sessions, devices, contact details and identity numbers are closed. Every query goes to the audit trail. The KPIs are worked out in the background: with the full database this takes several minutes the first time.
 
 ## How the docket's rules are kept
 
@@ -82,6 +98,7 @@ The schema has no column for the eight categories, so they follow from the job i
 | `talentra_web/core.py`, `db.py` | Form rules, wallet, notifications, transactions |
 | `talentra_web/words.py` | Hindi and Telugu labels |
 | `talentra_web/profiles.py`, `averages.py`, `tools.py` | The numbers pages and the smart tools |
+| `talentra_web/studio.py`, `static/studio.js` | The Data studio: KPIs, SQL workspace, tables, 3D schema, simulator, performance |
 | `static/` | The pages. The colours are at the top of `style.css`. |
 
 ## Limits

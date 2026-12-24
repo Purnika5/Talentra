@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from . import vault
 from .candidate import details
 from .core import PRICES, Bad, Forbidden, NotFound, choice, id_list, need_org, notify, route, spend, text, whole
 from .db import marks, now
@@ -77,8 +78,12 @@ def one(me, q, db):
             r["b"] = None                          # the employers would give the person away
     if not (c["open"] and allow.get("show_email")):
         c["email"] = None
+    elif (v := vault.contact(db, c["id"], "email")):
+        c["email"] = v                             # opened with the key only for people who may see it
     if not (c["open"] and allow.get("show_phone")):
         c["phone"] = None
+    elif (v := vault.contact(db, c["id"], "phone")):
+        c["phone"] = v
     if c["open"] and c["resume_visibility"]:
         c["resume"] = db.row("SELECT resume_title title, resume_body body, created_at FROM resume_version WHERE candidate_profile_id=%s AND is_current ORDER BY version_number DESC LIMIT 1", (c["id"],))
     for k in ("vis", "found", "resume_visibility"):
