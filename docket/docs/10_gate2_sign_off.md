@@ -32,8 +32,8 @@
 
 | Role | Modules | Name | Signature | Date |
 |---|---|---|---|---|
-| Member A | Administration; Licences and devices | | | |
-| Member B | Organisation; Sourcing | | | |
-| Member C | Gig marketplace; Subscriptions and payments | | | |
+| Member A | Administration; Licences and devices | Purnika Naga Durga Jyothi | | |
+| Member B | Organisation; Sourcing | Purnika Naga Durga Jyothi | | |
+| Member C | Gig marketplace; Subscriptions and payments | Purnika Naga Durga Jyothi | | |
 
-If one person did all the work, write the same name in every row and tell the organisers: the docket plans teams of 3 to 5.
+This team has one member, so the same name stands in every row. The docket plans teams of 3 to 5; the organisers have to be told.
