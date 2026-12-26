@@ -1,10 +1,33 @@
 # Performance and full scale (B65, B70 to B74, B80)
 
-> **Read this first.** These measurements were made on small data: 1,000 and 10,000 candidates, on a test server with 2 CPU cores and 8 GB of memory. The docket asks for 1 million candidates and 5 million applications on the laptop, and does **not** accept a projection without that. The projection below is therefore a first estimate. To replace it, load the full data, upgrade it, and run `python docket_tool.py measure --database talentra`.
+> **Read this first.** These measurements were made on small data: 1,000 candidates on our laptop, and 1,000 and 10,000 candidates on a test server with 2 CPU cores and 8 GB of memory. The docket asks for 1 million candidates and 5 million applications on the laptop, and does **not** accept a projection without that. The projection below is therefore a first estimate. To replace it, load the full data, upgrade it, and run `python docket_tool.py measure --database talentra`.
 
-The full reports with plans and query texts: [10,000 candidates](../results/performance_talentra.md), [1,000 candidates](../results/performance_talentra_smoke.md).
+The full reports with plans and query texts: [10,000 candidates](../results/performance_talentra.md), [1,000 candidates on the laptop](../results/performance_talentra_smoke.md).
 
-## Query set, p95 in milliseconds
+## Measured on our laptop, 26 December 2026
+
+Windows 11, 12 CPU cores, MySQL 8.0.41 with a buffer pool of 0.12 GB. Data: 1,000 candidates, 100 jobs, 5,000 applications. 200 runs for each query, times in milliseconds.
+
+| Query | p50 | p95 | p99 |
+|---|---|---|---|
+| Q1 Log in by email | 0.09 | 0.21 | 0.33 |
+| Q2 Open jobs for a role in a city | 0.17 | 0.77 | 0.81 |
+| Q3 Applicants of a job by status | 0.31 | 0.97 | 1.19 |
+| Q4 Applications of a candidate | 0.16 | 0.73 | 0.87 |
+| Q5 Candidates with a skill, city and experience | 0.32 | 1.25 | 1.57 |
+| Q6 Open sessions of a person | 0.11 | 0.59 | 0.62 |
+| Q7 Balance of a wallet | 0.13 | 0.62 | 0.68 |
+| Q8 Newest messages of a person | 0.15 | 0.38 | 0.71 |
+| Q9 Is a gig worker free? | 0.17 | 0.74 | 0.80 |
+| Q10 History of a profile's views | 0.12 | 0.51 | 0.61 |
+| Q11 Hiring funnel of the whole platform | 11.35 | 14.68 | 16.18 |
+| Q12 The same funnel from the aggregate | 0.42 | 1.47 | 1.84 |
+
+Every query stays below [our assumed limits](09_assumptions_sections_8_10_12.md). On this small data that is easy, and it says nothing about 1 million candidates. The buffer pool is still MySQL's small default; it has to be raised before the full data is measured.
+
+On the same laptop: 63 of 63 [rule tests](../results/access_and_rule_test_talentra_smoke.md) passed, 0 [data checks](../results/validation_talentra_smoke.md) failed, and the [backup](../results/backup_and_restore_talentra_smoke.md) was restored with all 114 tables and 80,127 rows the same. Repeat all of it with `RUN_ALL_CHECKS.bat`.
+
+## How the queries grow: test server, p95 in milliseconds
 
 | Query | 5,000 applications | 50,000 applications | How it grows |
 |---|---|---|---|

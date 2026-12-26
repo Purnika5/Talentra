@@ -8,8 +8,8 @@
 |---|---|---|---|---|
 | Seeded database | [validation, 1,000 candidates](../results/validation_talentra_smoke.md), [10,000 candidates](../results/validation_talentra.md): 0 failures | Complete on small data. Required size not loaded. | | |
 | Query set | [report with text and plans](../results/performance_talentra.md), 12 queries | Complete on small data | | |
-| Performance evidence | [07](07_performance_and_scale.md) | Partly: small data, on a test server | | |
-| Backup and restore | [log](../results/backup_and_restore_talentra_smoke.md): Pass | Works. The real time limit (section 10) is missing. | | |
+| Performance evidence | [07](07_performance_and_scale.md) | Partly: measured on the laptop, with small data | | |
+| Backup and restore | [log](../results/backup_and_restore_talentra_smoke.md): Pass | Works on the laptop. The real time limit (section 10) is missing. | | |
 | Security note | [06](06_security_design_note.md), [63 of 63 tests](../results/access_and_rule_test_talentra_smoke.md) | Complete | | |
 | Rule compliance | [03](03_rule_compliance.md) | Complete, with 10 recorded deviations | | |
 | Assumptions for sections 8, 10, 12 | [09](09_assumptions_sections_8_10_12.md) | Confirm them, or replace them with the real pages | | |

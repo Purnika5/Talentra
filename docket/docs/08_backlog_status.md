@@ -11,12 +11,12 @@
 | B65 | Query set with plans | Done on small data | [results](../results/performance_talentra.md) |
 | B66 | Seed validation | Done on small data, 0 failures | [results](../results/validation_talentra.md) |
 | B67 to B69 | Queries and results for each module | Done on small data, as part of the index and validation reports | [results](../results) |
-| B70 | Baseline p50, p95, p99 | **Partly:** measured on a test server with small data, not on the laptop at 1 million | [07](07_performance_and_scale.md) |
+| B70 | Baseline p50, p95, p99 | **Partly:** measured on the laptop with small data, not yet at 1 million | [07](07_performance_and_scale.md) |
 | B71 to B73 | One index for each module, partitioning | Done on small data | [07](07_performance_and_scale.md), [01](01_design_decisions.md) |
 | B74 | Projection to full scale | **Partly:** a first estimate. It needs the laptop measurement. | [07](07_performance_and_scale.md) |
 | B75 to B78 | Personal data, threat model | Done. Contact details are encrypted with AES-256-GCM. | [06](06_security_design_note.md) |
-| B79 | Access and audit tests | Done: 63 of 63 | [results](../results/access_and_rule_test_talentra_smoke.md) |
-| B80 | Backup and restore | **Partly:** works on small data. The allowed time is our assumption (4 hours). | [results](../results/backup_and_restore_talentra_smoke.md) |
+| B79 | Access and audit tests | Done: 63 of 63, on the laptop | [results](../results/access_and_rule_test_talentra_smoke.md) |
+| B80 | Backup and restore | **Partly:** works on the laptop with small data. The allowed time is our assumption (4 hours). | [results](../results/backup_and_restore_talentra_smoke.md) |
 | B81 | Security design note | Done | [06](06_security_design_note.md) |
 | B82 | Gate 2 sign-off | **Open:** the sheet is ready, the team signs | [10](10_gate2_sign_off.md) |
 
