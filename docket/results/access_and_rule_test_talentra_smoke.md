@@ -1,6 +1,6 @@
 # Access and rule test: talentra_smoke
 
-26 December 2026, 14:54. **63 passed, 0 failed, 0 skipped.** Each test tries something that is not allowed and expects MySQL to refuse it. Everything is undone afterwards.
+28 December 2026, 11:12. **67 passed, 0 failed, 0 skipped.** Each test tries something that is not allowed and expects MySQL to refuse it. Everything is undone afterwards.
 
 | Module | Test | Result | Answer of MySQL |
 |---|---|---|---|
@@ -40,6 +40,10 @@
 | Standards | an email address with capital letters | Pass | Check constraint 'chk_user_account_email' is violated. |
 | Standards | a phone number that is not E.164 | Pass | Check constraint 'chk_user_account_phone' is violated. |
 | Standards | a salary of zero for 'not disclosed' | Pass | Check constraint 'chk_job_requirement_salary_known' is violated. |
+| Profile | an accomplishment of a kind that is not in the code list | Pass | candidate_accomplishment.accomplishment_type_code is not an active code of reference_code.accomplishment_type |
+| Profile | link a skill to a position of another candidate | Pass | The skill and the position belong to different candidates |
+| Search | names and titles have a full-text index | Pass | 3 tables |
+| Analytics | the daily refresh is switched on | Pass | event enabled, scheduler ON |
 | Audit | change a password in SQL | Pass | 1 new audit row, credential.change |
 | Audit | suspend an account in SQL | Pass | 1 new audit row, user_account.status |
 | Audit | revoke a device in SQL | Pass | 1 new audit row, device.revoke |

@@ -1,6 +1,6 @@
 # Seed validation report: talentra_smoke
 
-26 December 2026, 14:54. Windows 11, 12 CPU cores, Intel64 Family 6 Model 154 Stepping 4, GenuineIntel, MySQL 8.0.41, buffer pool 0.12 GB. **0 checks failed.** A result of 0 means that no row breaks the rule.
+28 December 2026, 11:12. Windows 11, 12 CPU cores, Intel64 Family 6 Model 154 Stepping 4, GenuineIntel, MySQL 8.0.41, buffer pool 1.88 GB. **0 checks failed.** A result of 0 means that no row breaks the rule.
 
 ## Rules
 
@@ -21,6 +21,7 @@
 | Section 3 | Jobs written by someone outside the company | 0 | Pass |
 | Section 3 | Views by someone the candidate blocked | 0 | Pass |
 | Section 3 | Recruiters who may register candidates | 0 | Pass |
+| Section 4 | Skills linked to a position of another candidate | 0 | Pass |
 | Pipeline | Applications without a history | 0 | Pass |
 | Pipeline | Star schema rows with another status than the application | 0 | Pass |
 
@@ -120,6 +121,7 @@
 | candidate_career_preference.currency_code | currency | 0 | Pass |
 | organisation_detail.company_size_code | company_size | 0 | Pass |
 | candidate_activity_log.activity_code | candidate_activity | 0 | Pass |
+| candidate_accomplishment.accomplishment_type_code | accomplishment_type | 0 | Pass |
 
 ## Rows in each table
 
@@ -129,13 +131,14 @@
 | agg_application_month | 286 |
 | agg_gig_month | 15 |
 | agg_job_trend_month | 235 |
-| agg_kpi_day | 8 |
+| agg_kpi_day | 16 |
 | agg_organisation_month | 215 |
 | application_answer | 0 |
 | application_status_history | 12,350 |
 | assessment | 10 |
-| audit_event | 1,518 |
+| audit_event | 1,531 |
 | block_list | 100 |
+| candidate_accomplishment | 329 |
 | candidate_activity_log | 1,700 |
 | candidate_assessment | 250 |
 | candidate_career_preference | 989 |
@@ -143,6 +146,7 @@
 | candidate_contact | 2,000 |
 | candidate_education | 1,615 |
 | candidate_experience | 1,400 |
+| candidate_experience_skill | 4,200 |
 | candidate_job_activity | 2,000 |
 | candidate_language | 1,800 |
 | candidate_preferred_city | 955 |
@@ -193,9 +197,9 @@
 | job_skill | 399 |
 | language | 3 |
 | licence_seat | 60 |
-| login_attempt | 1,733 |
-| notification | 100 |
-| notification_delivery | 2,000 |
+| login_attempt | 1,734 |
+| notification | 103 |
+| notification_delivery | 2,003 |
 | organisation | 22 |
 | organisation_detail | 22 |
 | organisation_identifier | 40 |
@@ -213,10 +217,10 @@
 | questionnaire | 50 |
 | questionnaire_question | 200 |
 | recruiter_mapping | 66 |
-| reference_code | 231 |
-| reference_code_translation | 693 |
+| reference_code | 236 |
+| reference_code_translation | 708 |
 | referral_event | 100 |
-| registered_device | 1,593 |
+| registered_device | 1,594 |
 | resume_template | 5 |
 | resume_version | 1,600 |
 | retention_rule | 16 |
@@ -231,11 +235,11 @@
 | subscription_plan | 5 |
 | support_ticket | 50 |
 | system_error_log | 50 |
-| ui_translation | 840 |
+| ui_translation | 921 |
 | user_account | 1,137 |
 | user_preference | 1,137 |
 | user_role | 1,157 |
-| user_session | 1,593 |
+| user_session | 1,594 |
 | wallet | 65 |
 | wallet_ledger | 763 |
 | work_type | 3 |
