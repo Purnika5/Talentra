@@ -45,6 +45,8 @@ The email address and phone number in `user_account` stay in clear, because peop
 | A stolen backup | Passwords, sessions, tax numbers and identity numbers are hashes or tokens. Contact details are encrypted. **Names and the login email address and phone number are readable**, so backups must be encrypted. | No |
 | Personal data kept too long | `sp_anonymise_user`, `sp_apply_retention` | Yes, on test data |
 
+The match score uses skills, experience, place and pay only. Companies do not see the salary and the cities a candidate wishes for.
+
 ## What is not covered
 
 - **A MySQL root user can drop a trigger** and then change the audit trail. The audit trail should also be copied to a system that this user cannot reach.

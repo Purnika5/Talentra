@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from . import profiles, tools
 from .core import Bad, Forbidden, NotFound, route, whole
+from .db import starts
 
 AVERAGES = None                            # set by server.py
 
@@ -56,9 +57,9 @@ def search(me, q, db):
         return {"results": [], "q": text}
     if me.staff:
         return {"results": profiles.search(db, text), "q": text}
-    t = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    sql, args = starts(db, "organisation", "o.organisation_name", text)
     return {"q": text, "results": db.rows("SELECT 'Company' kind, 'company' page, o.id, o.organisation_name name, i.industry_name sub FROM organisation o LEFT JOIN industry i ON i.id=o.industry_id "
-                                          "WHERE o.organisation_type<>'institution' AND o.deleted_at IS NULL AND o.account_status='active' AND (o.organisation_name LIKE %s OR o.organisation_name LIKE %s) LIMIT 10", (t + "%", "% " + t + "%"))}
+                                          "WHERE o.organisation_type<>'institution' AND o.deleted_at IS NULL AND o.account_status='active' AND " + sql + " LIMIT 10", args)}
 
 
 @route("recruiter-check", open_to_all=True)

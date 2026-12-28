@@ -124,6 +124,12 @@ const badge = s => s ? h("span", { class: "st " + (GOOD.includes(s) ? "ok" : WEA
 const pay = (lo, hi, cur) => lo === null || lo === undefined ? T("Not disclosed") : hi === null || hi === undefined || hi === lo ? cash(lo, cur) : `${cash(lo, cur)} – ${cash(hi, cur)}`;
 const years = m => !m ? T("Fresher") : m < 12 ? `${m} months` : plural(Math.round(m / 1.2) / 10, "year");
 
+// ---------- match score ----------
+const fitTag = (score, text = `${score}% ${T("match")}`) => score === null || score === undefined ? "" : h("span", { class: "fit" + (score >= 70 ? "" : score >= 40 ? " some" : " low") }, text);
+/** The parts of a score, and the skills that are there or missing. */
+const fitDetails = m => [h("div", { class: "fits" }, m.parts.map(p => h("div", {}, h("b", {}, T(p.name)), h("i", { style: `--w:${p.share}%`, role: "img", "aria-label": `${p.share}%` }), h("small", {}, p.why)))),
+  h("ul", { class: "chips" }, m.have.map(s => h("li", { class: "chip on" }, "✓ " + s)), m.lack.map(s => h("li", { class: "chip lack" }, `${T("Missing")}: ${s}`)))];
+
 // ---------- forms ----------
 let fieldId = 0;
 /** One field: k key, l label, t type, o options as [value, text], r required, hint, max, val value, show(values) when to show it. */

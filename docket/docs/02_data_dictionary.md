@@ -1,6 +1,6 @@
 # Data dictionary
 
-Written by `tools/make_dictionary.py` from the database itself: **114 tables, 1,169 columns, 159 foreign keys, 69 unique constraints, 51 check constraints, 159 triggers**. Do not edit it by hand.
+Written by `tools/make_dictionary.py` from the database itself: **116 tables, 1,187 columns, 162 foreign keys, 70 unique constraints, 51 check constraints, 163 triggers**. Do not edit it by hand.
 
 It delivers the entity lists, relationship models, column lists, keys and constraints of backlogs B4 to B59.
 
@@ -16,7 +16,7 @@ It delivers the entity lists, relationship models, column lists, keys and constr
 | Module | Owner | Tables |
 |---|---|---|
 | [Master data](#master-data) | Team | 13 |
-| [Profile](#profile) | Team | 17 |
+| [Profile](#profile) | Team | 19 |
 | [Jobs and Applications](#jobs-and-applications) | Team | 13 |
 | [Administration](#administration) | Member A | 12 |
 | [Organisation and account](#organisation-and-account) | Member B | 6 |
@@ -221,6 +221,8 @@ Owner: Team
 | `candidate_skill` | Skills with level | hard delete |
 | `candidate_language` | Languages with level | hard delete |
 | `candidate_project` | Candidate and gig projects with role, time and outcome | hard delete |
+| `candidate_accomplishment` | Publications, patents, awards, volunteering, test scores | hard delete |
+| `candidate_experience_skill` | In which position a skill was used | hard delete |
 | `candidate_certification` | Licences and certificates | hard delete |
 | `candidate_career_preference` | Notice period, salary, relocation | hard delete |
 | `candidate_preferred_city` | Cities where the person wants to work | hard delete |
@@ -236,6 +238,7 @@ Owner: Team
 
 ```mermaid
 erDiagram
+  candidate_profile ||--o{ candidate_accomplishment : candidate_profile_id
   user_account |o--o{ candidate_activity_log : actor_user_id
   candidate_profile ||--o{ candidate_activity_log : candidate_profile_id
   assessment ||--o{ candidate_assessment : assessment_id
@@ -247,6 +250,8 @@ erDiagram
   qualification |o--o{ candidate_education : qualification_id
   candidate_profile ||--o{ candidate_experience : candidate_profile_id
   employment_type |o--o{ candidate_experience : employment_type_id
+  candidate_experience ||--o{ candidate_experience_skill : candidate_experience_id
+  candidate_skill ||--o{ candidate_experience_skill : candidate_skill_id
   candidate_profile ||--o{ candidate_language : candidate_profile_id
   language ||--o{ candidate_language : language_id
   candidate_profile ||--o{ candidate_preferred_city : candidate_profile_id
@@ -357,6 +362,26 @@ Links to other modules: Administration, Master data.
 | `description` | text | Free text, unbounded: content written by people | Personal |  | Optional text. |  |
 | `outcome` | varchar(500) | Free text, at most 500 characters | Personal |  | Not stated. |  |
 | `project_type` | varchar(30) | Enumeration: project_type | Personal | candidate |  |  |
+
+#### candidate_accomplishment
+
+| Column | Type | Domain | Class | Default | NULL means | Refers to |
+|---|---|---|---|---|---|---|
+| `id` | bigint unsigned | Identifier | Internal | auto |  |  |
+| `candidate_profile_id` | bigint unsigned | Identifier | Personal |  |  | `candidate_profile.id` |
+| `accomplishment_type_code` | varchar(60) | Enumeration: accomplishment_type | Personal |  |  |  |
+| `title` | varchar(200) | Free text, at most 200 characters | Personal |  |  |  |
+| `issuer_name` | varchar(150) | Free text, at most 150 characters | Personal |  | Not stated, for example volunteering. |  |
+| `achieved_on` | date | Date | Personal |  | Not stated. |  |
+| `description` | varchar(1000) | Free text, at most 1000 characters | Personal |  | Optional text. |  |
+
+#### candidate_experience_skill
+
+| Column | Type | Domain | Class | Default | NULL means | Refers to |
+|---|---|---|---|---|---|---|
+| `id` | bigint unsigned | Identifier | Internal | auto |  |  |
+| `candidate_experience_id` | bigint unsigned | Identifier | Personal |  |  | `candidate_experience.id` |
+| `candidate_skill_id` | bigint unsigned | Identifier | Personal |  |  | `candidate_skill.id` |
 
 #### candidate_certification
 
@@ -476,13 +501,15 @@ Links to other modules: Administration, Master data.
 
 | Table | Unique constraints and indexes | Check constraints | Rules in triggers |
 |---|---|---|---|
-| `candidate_profile` | `uq_candidate_profile_user_account_id` (user_account_id)<br>`idx_candidate_profile_current_city_id` (current_city_id)<br>`idx_candidate_profile_total_experience_months` (total_experience_months) | `chk_candidate_completion`: (completion_score between 0 and 100)<br>`chk_candidate_experience`: (total_experience_months >= 0) | `trg_candidate_profile_activity_au`<br>`trg_candidate_profile_code_bi`<br>`trg_candidate_profile_code_bu`<br>`trg_candidate_profile_register_bi` |
+| `candidate_profile` | `uq_candidate_profile_user_account_id` (user_account_id)<br>`idx_candidate_profile_current_city_id_total_experience_months` (current_city_id, total_experience_months)<br>`idx_candidate_profile_total_experience_months` (total_experience_months) | `chk_candidate_completion`: (completion_score between 0 and 100)<br>`chk_candidate_experience`: (total_experience_months >= 0) | `trg_candidate_profile_activity_au`<br>`trg_candidate_profile_code_bi`<br>`trg_candidate_profile_code_bu`<br>`trg_candidate_profile_register_bi` |
 | `candidate_contact` | `idx_candidate_contact_candidate_profile_id_contact_type` (candidate_profile_id, contact_type) | – | `trg_candidate_contact_code_bi`<br>`trg_candidate_contact_code_bu` |
 | `candidate_education` | `idx_candidate_education_candidate_profile_id` (candidate_profile_id)<br>`idx_candidate_education_qualification_id` (qualification_id) | `chk_education_dates`: ((end_date is null) or (start_date is null) or (end_date >= start_date)) | – |
 | `candidate_experience` | `idx_candidate_experience_candidate_profile_id` (candidate_profile_id)<br>`idx_candidate_experience_employment_type_id` (employment_type_id) | `chk_experience_dates`: ((end_date is null) or (end_date >= start_date)) | – |
 | `candidate_skill` | `uq_candidate_skill_candidate_profile_id_skill_id` (candidate_profile_id, skill_id)<br>`idx_candidate_skill_skill_id` (skill_id) | `chk_candidate_skill_years`: ((years_experience is null) or (years_experience >= 0)) | `trg_candidate_skill_code_bi`<br>`trg_candidate_skill_code_bu` |
 | `candidate_language` | `uq_candidate_language_candidate_profile_id_language_id` (candidate_profile_id, language_id)<br>`idx_candidate_language_language_id` (language_id) | – | `trg_candidate_language_code_bi`<br>`trg_candidate_language_code_bu` |
 | `candidate_project` | `idx_candidate_project_candidate_profile_id` (candidate_profile_id) | `chk_project_dates`: ((end_date is null) or (start_date is null) or (end_date >= start_date)) | `trg_candidate_project_code_bi`<br>`trg_candidate_project_code_bu` |
+| `candidate_accomplishment` | `idx_candidate_accomplishment_candidate_profile_id_achieved_on` (candidate_profile_id, achieved_on) | – | `trg_candidate_accomplishment_code_insert`<br>`trg_candidate_accomplishment_code_update` |
+| `candidate_experience_skill` | `uq_candidate_experience_skill_candidate_experience_id` (candidate_experience_id, candidate_skill_id)<br>`idx_candidate_experience_skill_candidate_skill_id` (candidate_skill_id) | – | `trg_candidate_experience_skill_owner_insert`<br>`trg_candidate_experience_skill_owner_update` |
 | `candidate_certification` | `idx_candidate_certification_candidate_profile_id` (candidate_profile_id) | `chk_candidate_certification_dates`: ((expires_on is null) or (issued_on is null) or (expires_on >= issued_on)) | – |
 | `candidate_career_preference` | `uq_candidate_career_preference_candidate_profile_id` (candidate_profile_id)<br>`idx_candidate_career_preference_notice_period_days` (notice_period_days, expected_salary) | `chk_candidate_career_preference_currency`: (((current_salary is null) and (expected_salary is null)) or (currency_code is not null))<br>`chk_candidate_career_preference_notice`: ((notice_period_days is null) or (notice_period_days <= 365))<br>`chk_candidate_career_preference_salary`: (((current_salary is null) or (current_salary > 0)) and ((expected_salary is null) or (expected_salary > 0))) | `trg_candidate_career_preference_code_bi`<br>`trg_candidate_career_preference_code_bu` |
 | `candidate_preferred_city` | `uq_candidate_preferred_city_candidate_profile_id_city_id` (candidate_profile_id, city_id)<br>`idx_candidate_preferred_city_city_id` (city_id) | – | – |
@@ -910,7 +937,7 @@ Links to other modules: Master data, Organisation and account.
 
 | Table | Unique constraints and indexes | Check constraints | Rules in triggers |
 |---|---|---|---|
-| `user_account` | `uq_user_account_email` (email)<br>`idx_user_account_account_status` (account_status)<br>`idx_user_account_preferred_language_id` (preferred_language_id) | `chk_user_account_email`: (email = (cast(lower(email) as char charset utf8mb4) collate utf8mb4_bin))<br>`chk_user_account_phone`: ((phone_e164 is null) or ((phone_country_code is not null) and regexp_like(phone_e164,'^[+][1-9][0-9]{6,14}$'))) | `trg_user_account_audit_au`<br>`trg_user_account_code_bi`<br>`trg_user_account_code_bu` |
+| `user_account` | `uq_user_account_email` (email)<br>`idx_user_account_account_status` (account_status)<br>`idx_user_account_display_name` (display_name)<br>`idx_user_account_preferred_language_id` (preferred_language_id) | `chk_user_account_email`: (email = (cast(lower(email) as char charset utf8mb4) collate utf8mb4_bin))<br>`chk_user_account_phone`: ((phone_e164 is null) or ((phone_country_code is not null) and regexp_like(phone_e164,'^[+][1-9][0-9]{6,14}$'))) | `trg_user_account_audit_au`<br>`trg_user_account_code_bi`<br>`trg_user_account_code_bu` |
 | `credential` | `uq_credential_user_account_id` (user_account_id) | – | `trg_credential_audit_au` |
 | `access_role` | `uq_access_role_role_code` (role_code) | – | – |
 | `permission` | `uq_permission_permission_code` (permission_code) | – | – |
@@ -1035,7 +1062,7 @@ Links to other modules: Administration, Master data.
 
 | Table | Unique constraints and indexes | Check constraints | Rules in triggers |
 |---|---|---|---|
-| `organisation` | `idx_organisation_industry_id` (industry_id)<br>`idx_organisation_parent_organisation_id` (parent_organisation_id) | – | `trg_organisation_audit_au`<br>`trg_organisation_code_bi`<br>`trg_organisation_code_bu` |
+| `organisation` | `idx_organisation_industry_id` (industry_id)<br>`idx_organisation_organisation_name` (organisation_name)<br>`idx_organisation_parent_organisation_id` (parent_organisation_id) | – | `trg_organisation_audit_au`<br>`trg_organisation_code_bi`<br>`trg_organisation_code_bu` |
 | `organisation_detail` | `uq_organisation_detail_organisation_id` (organisation_id)<br>`idx_organisation_detail_content_language_id` (content_language_id) | `chk_organisation_detail_founded_year`: ((founded_year is null) or (founded_year between 1600 and 2100)) | `trg_organisation_detail_code_bi`<br>`trg_organisation_detail_code_bu` |
 | `organisation_identifier` | `uq_organisation_identifier_country_id_identifier_type` (country_id, identifier_type, identifier_token)<br>`idx_organisation_identifier_organisation_id` (organisation_id) | – | `trg_organisation_identifier_code_bi`<br>`trg_organisation_identifier_code_bu` |
 | `organisation_location` | `idx_organisation_location_city_id` (city_id)<br>`idx_organisation_location_organisation_id` (organisation_id) | – | – |
@@ -1198,7 +1225,7 @@ Links to other modules: Administration, Organisation and account.
 | `gig_worker_profile` | `uq_gig_worker_profile_user_account_id` (user_account_id) | `chk_gig_rate`: ((default_rate is null) or (default_rate >= 0))<br>`chk_gig_worker_profile_currency`: ((default_rate is null) or (currency_code is not null)) | – |
 | `gig_service` | `idx_gig_service_gig_worker_profile_id` (gig_worker_profile_id) | `chk_gig_service_rate`: (charge_rate >= 0) | `trg_gig_service_code_bi`<br>`trg_gig_service_code_bu` |
 | `gig_availability` | `idx_gig_availability_gig_worker_profile_id_available_from` (gig_worker_profile_id, available_from, available_to) | `chk_gig_availability_dates`: (available_to > available_from) | `trg_gig_availability_code_bi`<br>`trg_gig_availability_code_bu` |
-| `gig_request` | `idx_gig_request_created_by_user_id` (created_by_user_id)<br>`idx_gig_request_gig_status_starts_at` (gig_status, starts_at)<br>`idx_gig_request_requester_organisation_id` (requester_organisation_id) | `chk_gig_pricing_type`: (pricing_type in ('fixed','hourly','daily','project'))<br>`chk_gig_request_dates`: (ends_at > starts_at)<br>`chk_gig_request_price`: (price_amount >= 0) | `trg_gig_request_code_bi`<br>`trg_gig_request_code_bu`<br>`trg_gig_request_window_bu` |
+| `gig_request` | `idx_gig_request_created_by_user_id` (created_by_user_id)<br>`idx_gig_request_gig_status_starts_at` (gig_status, starts_at)<br>`idx_gig_request_requester_organisation_id` (requester_organisation_id)<br>`idx_gig_request_title` (title) | `chk_gig_pricing_type`: (pricing_type in ('fixed','hourly','daily','project'))<br>`chk_gig_request_dates`: (ends_at > starts_at)<br>`chk_gig_request_price`: (price_amount >= 0) | `trg_gig_request_code_bi`<br>`trg_gig_request_code_bu`<br>`trg_gig_request_window_bu` |
 | `gig_application` | `uq_gig_application_gig_request_id_gig_worker_profile_id` (gig_request_id, gig_worker_profile_id)<br>`idx_gig_application_gig_worker_profile_id` (gig_worker_profile_id) | `chk_gig_application_currency`: ((proposed_amount is null) or (currency_code is not null)) | `trg_gig_application_code_bi`<br>`trg_gig_application_code_bu` |
 | `gig_assignment` | `uq_gig_assignment_external_handoff_reference` (external_handoff_reference)<br>`uq_gig_assignment_gig_application_id` (gig_application_id) | – | `trg_gig_assignment_code_bi`<br>`trg_gig_assignment_code_bu`<br>`trg_gig_assignment_overlap_bi` |
 | `gig_earning_reconciliation` | `uq_gig_earning_reconciliation_external_event_reference` (external_event_reference)<br>`idx_gig_earning_reconciliation_gig_assignment_id` (gig_assignment_id) | – | – |

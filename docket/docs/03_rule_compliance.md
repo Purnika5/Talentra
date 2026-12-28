@@ -5,8 +5,8 @@ State of a database after `UPGRADE_DATABASE.bat`. The numbers in the last column
 | Rule group | Design complies | How it is done | Deviation with reason |
 |---|---|---|---|
 | 1: Naming conventions | Yes, with deviations | snake_case and singular names everywhere. Indexes are `idx_<table>_<column>`, unique constraints `uq_<table>_<column>`. | 1 (role names in foreign keys), 2 (two names too long), 3 (keys of the star schema) |
-| 2: Keys and constraints | Yes, with one deviation | Every key is a 64-bit unsigned integer. Natural keys are unique constraints. 159 foreign keys with RESTRICT for update and delete. 51 check constraints. Limits are checked by triggers under a row lock. | 4 (references by table name and id) |
-| 3: Standard domains | Yes, with deviations | Email in lowercase and unique, phone in E.164 with a country field, money as DECIMAL(14,2) with a currency, coordinates with 7 decimals and a source, all enforced by checks. 72 code columns are checked against `reference_code`, with names in English, Hindi and Telugu. | 5 (triggers instead of foreign keys for codes), 6 (codes from outside), 7 (time zone of the source), 10 (first and last name) |
+| 2: Keys and constraints | Yes, with one deviation | Every key is a 64-bit unsigned integer. Natural keys are unique constraints. 162 foreign keys with RESTRICT for update and delete. 51 check constraints. Limits are checked by triggers under a row lock. | 4 (references by table name and id) |
+| 3: Standard domains | Yes, with deviations | Email in lowercase and unique, phone in E.164 with a country field, money as DECIMAL(14,2) with a currency, coordinates with 7 decimals and a source, all enforced by checks. 73 code columns are checked against `reference_code`, with names in English, Hindi and Telugu. | 5 (triggers instead of foreign keys for codes), 6 (codes from outside), 7 (time zone of the source), 10 (first and last name) |
 | 4: Audit and lifecycle | Yes, with deviations | Four audit columns in all business tables, `retention_rule` for each entity, append-only triggers on nine tables, `sp_anonymise_user` and `sp_apply_retention` | 8 (star schema), 9 (retention event is off) |
 | 5: Nullability and unknown values | Yes | Every nullable column has a written reason in the data dictionary; the script stops if one is missing. A salary that is not disclosed is NULL; 0 is refused. | None |
 | 6: Sensitive data classification | Yes | Every column has a class in the data dictionary | None. Contact details are encrypted, see the [security note](06_security_design_note.md). |
@@ -39,4 +39,6 @@ What we found missing when we compared the first 98 tables with the docket, and 
 | No retention process | Closed, but switched off until somebody decides on the periods |
 | No database roles | Closed: five roles |
 | Contact details held placeholders instead of encrypted values | Closed: AES-256-GCM in `talentra_web/vault.py` |
-| Accomplishments, recommendations, skill linked to a position | **Open.** Listed in the [benchmark](05_competitor_benchmark.md) |
+| Publications, patents, awards, volunteering, test scores | Closed: `candidate_accomplishment` |
+| Skill linked to a position | Closed: `candidate_experience_skill`, with a trigger that refuses a position of another candidate |
+| Recommendations | **Open.** Listed in the [benchmark](05_competitor_benchmark.md) |

@@ -15,8 +15,11 @@ All people, companies and numbers are synthetic. The online demo works like the 
 - **Hiring pipeline:** profiles, jobs, screening questions, applications, interviews, offers, with the full history of every step
 - **Gig marketplace:** a separate subsystem with time windows, prices, bookings and ratings
 - **Nine roles:** guest, candidate, employer, recruiter, consultant, placement officer, account admin, admin, super admin
-- **Data studio for admins:** 24 KPIs, read-only SQL workspace, table explorer, 3D schema, hiring simulator, query timings
+- **Match score:** how well a candidate and a job fit, with the reasons, for candidates and companies
+- **Applicant board:** drag a person from step to step
+- **Data studio for admins:** 24 KPIs, trends of the last 12 months, read-only SQL workspace, table explorer, 3D schema, hiring simulator, query timings
 - **Money:** subscriptions, payments and a wallet ledger that only grows
+- **Light and dark:** a dark mode for every page
 - **Three languages:** status codes and labels in English, Hindi and Telugu
 
 | Stakeholder KPIs | 3D schema |
@@ -27,11 +30,11 @@ All people, companies and numbers are synthetic. The online demo works like the 
 
 | | |
 |---|---|
-| Tables | 114, in 11 modules and an optional one |
-| Foreign keys | 159 |
+| Tables | 116, in 11 modules and an optional one |
+| Foreign keys | 162 |
 | Check constraints | 51 |
-| Triggers | 159 |
-| Automated rule tests | 63, all passed |
+| Triggers | 163 |
+| Automated rule tests | 67, all passed |
 
 MySQL itself refuses to change a log or ledger, to book a gig worker twice, to exceed a device limit, to overdraw a wallet, or to show a candidate to a company the candidate blocked. Candidate contact details are encrypted with AES-256.
 
@@ -61,7 +64,7 @@ CREATE USER 'talentra_seed'@'localhost' IDENTIFIED BY '<your password>';
 python talentra_seed_all_tables.py --user talentra_seed --database talentra_smoke --scale 0.001
 ```
 
-**5. Add the rules and the encryption.** It asks for the MySQL root password and ends with `63 passed, 0 failed`.
+**5. Add the rules and the encryption.** It asks for the MySQL root password and ends with `67 passed, 0 failed`.
 
 ```
 .\UPGRADE_DATABASE.bat

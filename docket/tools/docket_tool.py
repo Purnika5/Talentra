@@ -120,6 +120,8 @@ def upgrade(srv):
         if took > 3:
             print(f"  step {i} of {len(todo)}: {took:.0f}s  {' '.join(s.split())[:70]}", flush=True)
     encrypt(cur, srv.a.database)
+    website_rights(cur, srv.a.database)
+    memory(cur)
     print(f"Upgrade finished in {time.time() - start:.0f}s.")
     con.close()
 
@@ -150,6 +152,53 @@ def encrypt(cur, db):
     for (host,) in cur.fetchall():
         host = host.decode() if isinstance(host, (bytes, bytearray)) else host
         cur.execute(f"GRANT INSERT, UPDATE ON `{db}`.`candidate_contact` TO 'talentra_app'@'{host}'")
+
+
+def website_rights(cur, db):
+    """The website may use the tables that this upgrade added, and gets the newest labels. A new installation gets the same rights from setup.py."""
+    cur.execute("SELECT host FROM mysql.user WHERE user='talentra_app'")
+    for (host,) in cur.fetchall():
+        host = host.decode() if isinstance(host, (bytes, bytearray)) else host
+        for t in ("candidate_accomplishment", "candidate_experience_skill"):
+            cur.execute(f"GRANT INSERT, DELETE ON `{db}`.`{t}` TO 'talentra_app'@'{host}'")
+    from setup import labels
+    print(f"  {labels(cur):,} labels in English, Hindi and Telugu are up to date.")
+
+
+def computer_memory():
+    """Bytes of memory of this computer, or None."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in ("total", "free", "a", "b", "c", "d", "e")]
+            s = Status()
+            s.length = ctypes.sizeof(s)
+            return s.total if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)) else None
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def memory(cur):
+    """MySQL keeps rows and indexes in the buffer pool. Its default of 128 MB is meant for tiny servers. This takes an eighth of the computer's memory, at most 2 GB."""
+    have, total = int(one(cur, "SELECT @@innodb_buffer_pool_size")), computer_memory()
+    if not total or srv_is_remote(cur):
+        return
+    want = min(2 ** 31, max(2 ** 28, total // 8 // 2 ** 27 * 2 ** 27))
+    if have >= want:
+        return
+    try:
+        cur.execute(f"SET PERSIST innodb_buffer_pool_size={want}")
+        print(f"  MySQL may now use {want / 2 ** 30:.2f} GB for its buffer pool, before {have / 2 ** 30:.2f} GB.\n  To undo it, run in MySQL Workbench: RESET PERSIST innodb_buffer_pool_size;  and restart MySQL.")
+    except Error as err:
+        print(f"  The buffer pool stays at {have / 2 ** 30:.2f} GB: {err.msg}")
+
+
+def srv_is_remote(cur):
+    """The memory of this computer says nothing about MySQL on another one."""
+    return (one(cur, "SELECT @@hostname") or "").lower() != platform.node().lower()
 
 
 # ---------------------------------------------------------------- tests
@@ -222,6 +271,16 @@ def tests(srv):
     refused("Standards", "an email address with capital letters", "INSERT INTO user_account(email,display_name,account_status) VALUES('Test.Person@Example.test','Test','active')", words="chk_user_account_email")
     refused("Standards", "a phone number that is not E.164", "INSERT INTO user_account(email,display_name,account_status,phone_e164,phone_country_code) VALUES(%s,'Test','active','09876','IN')", (f"t{secrets.token_hex(5)}@example.test",), "chk_user_account_phone")
     refused("Standards", "a salary of zero for 'not disclosed'", "UPDATE job_requirement SET min_salary=0 LIMIT 1", words="chk_job_requirement_salary_known")
+
+    refused("Profile", "an accomplishment of a kind that is not in the code list", "INSERT INTO candidate_accomplishment(candidate_profile_id,accomplishment_type_code,title) SELECT MIN(id),'medal','Test' FROM candidate_profile", words="not an active code")
+    refused("Profile", "link a skill to a position of another candidate", "INSERT INTO candidate_experience_skill(candidate_experience_id,candidate_skill_id) SELECT e.id,(SELECT k.id FROM candidate_skill k WHERE k.candidate_profile_id<>e.candidate_profile_id LIMIT 1) FROM candidate_experience e LIMIT 1", words="different candidates")
+
+    print("Search and daily numbers")
+    n = one(cur, "SELECT COUNT(DISTINCT table_name) FROM information_schema.statistics WHERE table_schema=%s AND index_type='FULLTEXT'", (srv.a.database,))
+    note("Search", "names and titles have a full-text index", n == 3, f"{n} tables")
+    cur.execute("SELECT status FROM information_schema.events WHERE event_schema=%s AND event_name='ev_refresh_analytics'", (srv.a.database,))
+    state = [r[0] for r in cur.fetchall()]
+    note("Analytics", "the daily refresh is switched on", state == ["ENABLED"] and one(cur, "SELECT @@event_scheduler") == "ON", f"event {state[0].lower() if state else 'missing'}, scheduler {one(cur, 'SELECT @@event_scheduler')}")
 
     print("Audit written by the database itself")
     for name, sql, code in (("change a password in SQL", "UPDATE credential SET password_hash='x' LIMIT 1", "credential.change"), ("suspend an account in SQL", "UPDATE user_account SET account_status='suspended' WHERE account_status='active' LIMIT 1", "user_account.status"),
@@ -352,6 +411,7 @@ CHECKS = [
     ("Section 3", "Jobs written by someone outside the company", "SELECT COUNT(*) FROM job_requirement j WHERE NOT EXISTS (SELECT 1 FROM organisation_user m WHERE m.organisation_id=j.organisation_id AND m.user_account_id=j.created_by_user_id)"),
     ("Section 3", "Views by someone the candidate blocked", "SELECT COUNT(*) FROM block_list b JOIN candidate_profile c ON c.user_account_id=b.blocker_user_id JOIN profile_view_history v ON v.candidate_profile_id=c.id AND v.viewer_user_id=b.blocked_user_id"),
     ("Section 3", "Recruiters who may register candidates", "SELECT COUNT(*) FROM role_permission x JOIN access_role r ON r.id=x.access_role_id JOIN permission p ON p.id=x.permission_id WHERE r.role_code='recruiter' AND p.permission_code='candidate.register_on_behalf'"),
+    ("Section 4", "Skills linked to a position of another candidate", "SELECT COUNT(*) FROM candidate_experience_skill x JOIN candidate_experience e ON e.id=x.candidate_experience_id JOIN candidate_skill k ON k.id=x.candidate_skill_id WHERE e.candidate_profile_id<>k.candidate_profile_id"),
     ("Pipeline", "Applications without a history", "SELECT COUNT(*) FROM job_application a WHERE NOT EXISTS (SELECT 1 FROM application_status_history h WHERE h.job_application_id=a.id)"),
     ("Pipeline", "Star schema rows with another status than the application", "SELECT COUNT(*) FROM fact_application f JOIN job_application a ON a.id=f.application_id WHERE f.status_code<>a.application_status"),
 ]
@@ -410,11 +470,13 @@ QUERIES = [
     ("Q10 History of a profile's views", "functional", "SELECT viewer_user_id, viewed_at FROM profile_view_history WHERE candidate_profile_id=%s ORDER BY viewed_at DESC LIMIT 50", "SELECT candidate_profile_id FROM profile_view_history WHERE id>=%s ORDER BY id LIMIT 1", "profile_view_history"),
     ("Q11 Hiring funnel of the whole platform", "performance", "SELECT status_code, SUM(application_count) FROM fact_application GROUP BY status_code", None, None),
     ("Q12 The same funnel from the aggregate", "performance", "SELECT status_code, SUM(application_count) FROM agg_application_month GROUP BY status_code", None, None),
+    ("Q13 People by the start of any name", "functional", "SELECT id, display_name FROM user_account WHERE MATCH(display_name) AGAINST(%s IN BOOLEAN MODE) AND deleted_at IS NULL LIMIT 20",
+     "SELECT CONCAT('+',LEFT(SUBSTRING_INDEX(display_name,' ',-1),4),'*') FROM user_account WHERE id>=%s AND display_name REGEXP '^[A-Za-z]+ [A-Za-z]{4,}$' ORDER BY id LIMIT 1", "user_account"),
 ]
 # One index for each module: (module, table, columns, query, example values, table of the id)
 INDEXES = [
     ("Master data", "city", "state_id,name", "SELECT id FROM city WHERE state_id=%s ORDER BY name", "SELECT state_id FROM city WHERE id>=%s ORDER BY id LIMIT 1", "city"),
-    ("Profile", "candidate_profile", "current_city_id", "SELECT COUNT(*) FROM candidate_profile WHERE current_city_id=%s", "SELECT current_city_id FROM candidate_profile WHERE id>=%s AND current_city_id IS NOT NULL ORDER BY id LIMIT 1", "candidate_profile"),
+    ("Profile", "candidate_profile", "current_city_id,total_experience_months", "SELECT COUNT(*) FROM candidate_profile WHERE current_city_id=%s AND total_experience_months>=36", "SELECT current_city_id FROM candidate_profile WHERE id>=%s AND current_city_id IS NOT NULL ORDER BY id LIMIT 1", "candidate_profile"),
     ("Jobs and Applications", "job_application", "candidate_profile_id,applied_at", *QUERIES[3][2:]),
     ("Administration", "audit_event", "actor_user_id,event_time", "SELECT id, action_code, event_time FROM audit_event WHERE actor_user_id=%s ORDER BY event_time DESC LIMIT 50", "SELECT actor_user_id FROM audit_event WHERE id>=%s AND actor_user_id IS NOT NULL ORDER BY id LIMIT 1", "audit_event"),
     ("Organisation and account", "recruiter_mapping", "recruiter_user_id,organisation_id", "SELECT organisation_id FROM recruiter_mapping WHERE recruiter_user_id=%s AND is_active", "SELECT recruiter_user_id FROM recruiter_mapping WHERE id>=%s ORDER BY id LIMIT 1", "recruiter_mapping"),
@@ -477,7 +539,7 @@ def measure(srv):
     rows, plans, sqls = [], [], []
     print(f"Query set, {srv.a.runs} runs each")
     for name, kind, sql, pick, tab in QUERIES:
-        if "agg_" in sql and not have("agg_application_month"):
+        if ("agg_" in sql and not have("agg_application_month")) or ("MATCH(" in sql and not one(cur, "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=%s AND index_type='FULLTEXT'", (db,))):
             continue
         args = examples(cur, pick, tab)
         if not args:

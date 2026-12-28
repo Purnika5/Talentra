@@ -13,7 +13,7 @@ import time
 
 from . import insight
 from .core import Bad, NotFound, route, whole
-from .db import Error, explain_error
+from .db import Error, explain_error, known, now
 
 STAFF = "audit.read"
 
@@ -22,7 +22,7 @@ MODULES = [
     ("Master data", "country state city language skill qualification industry job_role employment_type work_type ui_translation reference_code reference_code_translation"),
     ("Identity and access", "user_account credential access_role permission user_role role_permission consent_record audit_event system_error_log identity_verification retention_rule feature_flag"),
     ("Organisations", "organisation organisation_identifier organisation_location organisation_user recruiter_mapping organisation_detail"),
-    ("Candidates", "candidate_profile candidate_contact candidate_education candidate_experience candidate_skill candidate_language candidate_project resume_template resume_version assessment candidate_assessment course_enrolment candidate_career_preference candidate_preferred_city candidate_certification candidate_activity_log"),
+    ("Candidates", "candidate_profile candidate_contact candidate_education candidate_experience candidate_skill candidate_language candidate_project resume_template resume_version assessment candidate_assessment course_enrolment candidate_career_preference candidate_preferred_city candidate_certification candidate_activity_log candidate_accomplishment candidate_experience_skill"),
     ("Hiring", "job_requirement job_skill job_position questionnaire questionnaire_question job_application application_status_history interview job_offer employer_shortlist employer_shortlist_history candidate_job_activity application_answer"),
     ("Sourcing", "block_list sourcing_request sourcing_shortlist outreach_batch outreach_recipient"),
     ("Gig marketplace", "gig_worker_profile gig_service gig_availability gig_request gig_application gig_assignment gig_earning_reconciliation gig_worker_list gig_rating"),
@@ -98,15 +98,41 @@ SOURCE_SQL = ("SELECT source_code source, COUNT(*) applications, SUM(application
               "FROM job_application\nGROUP BY source_code\nORDER BY applications DESC")
 
 
+# One value for each month: (name, unit, what it means, SQL with the columns month and v, table it needs, whether a month without rows means zero)
+TRENDS = [
+    ("Applications", "", "Applications sent in the month, from the daily summary table.", "SELECT month_key month, SUM(application_count) v\nFROM agg_application_month\nGROUP BY month\nORDER BY month", "agg_application_month", True),
+    ("People hired", "", "Applications that reached the step Joined in the month.", "SELECT DATE_FORMAT(changed_at,'%Y%m') month, COUNT(DISTINCT job_application_id) v\nFROM application_status_history\nWHERE new_status='joined'\nGROUP BY month\nORDER BY month", None, True),
+    ("Time to hire", "days", "Average time from applying to joining, for the people who joined in the month.", "SELECT DATE_FORMAT(h.changed_at,'%Y%m') month, AVG(TIMESTAMPDIFF(HOUR,a.applied_at,h.changed_at))/24 v\nFROM application_status_history h\nJOIN job_application a ON a.id=h.job_application_id\nWHERE h.new_status='joined'\nGROUP BY month\nORDER BY month", None, False),
+    ("New jobs", "", "Jobs published in the month.", "SELECT DATE_FORMAT(published_at,'%Y%m') month, COUNT(*) v\nFROM job_requirement\nWHERE published_at IS NOT NULL AND deleted_at IS NULL\nGROUP BY month\nORDER BY month", None, True),
+    ("Gigs finished", "", "Gigs completed in the month, from the daily summary table.", "SELECT month_key month, SUM(gig_count) v\nFROM agg_gig_month\nGROUP BY month\nORDER BY month", "agg_gig_month", True),
+    ("Money received", "INR", "Paid orders in rupees, before refunds, by the month of payment.", "SELECT DATE_FORMAT(paid_at,'%Y%m') month, SUM(amount) v\nFROM payment_order\nWHERE payment_status='paid' AND currency_code='INR'\nGROUP BY month\nORDER BY month", None, True),
+]
+
+
+def trends(db, months=12):
+    """The last months of each trend, the current one included."""
+    today, keys = now(), []
+    for back in range(months - 1, -1, -1):
+        n = today.year * 12 + today.month - 1 - back
+        keys.append(f"{n // 12}{n % 12 + 1:02d}")
+    out = []
+    for name, unit, about, sql, table, zero in TRENDS:
+        if table and not known(db, table):
+            continue
+        got = {str(r["month"]): r["v"] for r in db.rows(sql)}
+        out.append({"name": name, "unit": unit, "about": about, "sql": sql, "points": [[k, got.get(k, 0 if zero else None)] for k in keys]})
+    return out
+
+
 def work_out(db):
     """Runs in the background. The values are in the order of KPIS."""
-    return {"values": [db.value(k["sql"]) for k in KPIS], "sources": db.rows(SOURCE_SQL), "at": time.time()}
+    return {"trends": trends(db), "values": [db.value(k["sql"]) for k in KPIS], "sources": db.rows(SOURCE_SQL), "at": time.time()}
 
 
 @route("kpis", perm=STAFF)
 def kpis(me, q, db):
     d = insight.AVERAGES.data.get("kpis")
-    return {"ready": bool(d), "at": d and d["at"], "state": insight.AVERAGES.state(), "sources": d["sources"] if d else [], "source_sql": SOURCE_SQL,
+    return {"ready": bool(d), "at": d and d["at"], "state": insight.AVERAGES.state(), "sources": d["sources"] if d else [], "source_sql": SOURCE_SQL, "trends": d.get("trends", []) if d else [],
             "rows": [{**k, "value": d["values"][i] if d else None} for i, k in enumerate(KPIS)]}
 
 

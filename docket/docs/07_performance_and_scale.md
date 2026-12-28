@@ -31,36 +31,53 @@ On the same laptop: 63 of 63 [rule tests](../results/access_and_rule_test_talent
 
 | Query | 5,000 applications | 50,000 applications | How it grows |
 |---|---|---|---|
-| Q1 Log in by email | 0.14 | 0.13 | Not with the data: one row by a unique key |
-| Q2 Open jobs for a role in a city | 0.19 | 0.43 | With the open jobs of one role and city |
-| Q3 Applicants of a job by status | 0.48 | 0.32 | Limited to 100 rows |
-| Q4 Applications of a candidate | 0.20 | 0.28 | With the applications of one person |
-| Q5 Candidates with a skill, city and experience | 0.56 | 1.67 | **With the candidates of one city** |
-| Q6 Open sessions of a person | 0.16 | 0.17 | No |
-| Q7 Balance of a wallet | 0.17 | 0.19 | With the entries of one wallet |
-| Q8 Newest messages of a person | 0.20 | 0.14 | With the messages of one person |
-| Q9 Is a gig worker free? | 0.27 | 0.18 | With the gigs of one worker |
-| Q10 Views of a profile | 0.19 | 0.13 | Limited to 50 rows |
-| Q11 Hiring funnel from all facts | 2.95 | 25.92 | **In step with the table: 10 times the rows, 9 times as long** |
-| Q12 The same from the aggregate | 0.54 | 0.36 | No: it reads one row per month and status |
+| Q1 Log in by email | 0.14 | 0.17 | Not with the data: one row by a unique key |
+| Q2 Open jobs for a role in a city | 0.19 | 0.19 | With the open jobs of one role and city |
+| Q3 Applicants of a job by status | 0.48 | 0.91 | Limited to 100 rows |
+| Q4 Applications of a candidate | 0.20 | 0.29 | With the applications of one person |
+| Q5 Candidates with a skill, city and experience | 0.56 | 1.20 | **With the candidates of one city** |
+| Q6 Open sessions of a person | 0.16 | 0.24 | No |
+| Q7 Balance of a wallet | 0.17 | 0.24 | With the entries of one wallet |
+| Q8 Newest messages of a person | 0.20 | 0.22 | With the messages of one person |
+| Q9 Is a gig worker free? | 0.27 | 0.24 | With the gigs of one worker |
+| Q10 Views of a profile | 0.19 | 0.19 | Limited to 50 rows |
+| Q11 Hiring funnel from all facts | 2.95 | 21.54 | **In step with the table: 10 times the rows, 7 times as long** |
+| Q12 The same from the aggregate | 0.54 | 0.24 | No: it reads one row per month and status |
+| Q13 People by the start of any name | not measured | 0.40 | With the people of that name |
 
 ## One index for each module, 10,000 candidates
 
 | Module | Index on | Without | With | Faster |
 |---|---|---|---|---|
-| Master data | `city` (state, name) | 0.23 ms | 0.11 ms | 2x |
-| Profile | `candidate_profile` (city) | 2.00 ms | 0.17 ms | 12x |
-| Jobs and Applications | `job_application` (candidate, applied at) | 1.98 ms | 0.21 ms | 9x |
-| Administration | `audit_event` (actor, time) | 3.15 ms | 0.13 ms | 25x |
-| Organisation and account | `recruiter_mapping` (recruiter, company) | 0.22 ms | 0.11 ms | 2x |
-| Gig marketplace | `gig_request` (status, start) | 0.35 ms | 0.12 ms | 3x |
-| Licences, devices, sessions | `user_session` (person, ended, revoked) | 2.20 ms | 0.10 ms | 22x |
-| Sourcing | `sourcing_request` (consultant, status) | 0.34 ms | 0.12 ms | 3x |
-| Subscriptions, wallet, payments | `wallet_ledger` (wallet, time) | 1.34 ms | 0.19 ms | 7x |
-| Notifications | `notification_delivery` (person, status, time) | 4.69 ms | 0.21 ms | 22x |
-| Analytics | `fact_application` (date, status) | 9.21 ms | 0.44 ms | 21x |
+| Master data | `city` (state, name) | 0.10 ms | 0.09 ms | no clear gain |
+| Profile | `candidate_profile` (city, experience) | 1.79 ms | 0.16 ms | 11x |
+| Jobs and Applications | `job_application` (candidate, applied at) | 1.39 ms | 0.13 ms | 10x |
+| Administration | `audit_event` (actor, time) | 2.39 ms | 0.18 ms | 13x |
+| Organisation and account | `recruiter_mapping` (recruiter, company) | 0.16 ms | 0.09 ms | 2x |
+| Gig marketplace | `gig_request` (status, start) | 0.24 ms | 0.10 ms | 2x |
+| Licences, devices, sessions | `user_session` (person, ended, revoked) | 1.98 ms | 0.10 ms | 21x |
+| Sourcing | `sourcing_request` (consultant, status) | 0.18 ms | 0.10 ms | 2x |
+| Subscriptions, wallet, payments | `wallet_ledger` (wallet, time) | 0.96 ms | 0.12 ms | 8x |
+| Notifications | `notification_delivery` (person, status, time) | 3.46 ms | 0.10 ms | 35x |
+| Analytics | `fact_application` (date, status) | 7.21 ms | 0.27 ms | 26x |
 
 The gain grows with the table, because without the index MySQL reads all of it. For `city`, `recruiter_mapping` and `sourcing_request` the tables are too small to show much.
+
+## Two indexes added on 28 December 2026
+
+Measured on the test server with 10,000 candidates and 10,880 people. Median of 40 runs.
+
+| Search | Before | After | Faster |
+|---|---|---|---|
+| Candidates of one city with 5 to 7 years of experience | 0.41 ms, 1,093 rows read | 0.12 ms, 213 rows read | 3x |
+| People with a word in the name that starts with, for example, "garci" | 3.8 ms, all 10,810 rows read | 1.0 ms | 4x |
+| The same for a name that nobody has | 3.5 ms | 0.13 ms | 28x |
+
+**City and experience.** Before, the index held only the city, and MySQL opened every candidate of that city to look at the experience. Now both are in `idx_candidate_profile_current_city_id_total_experience_months`. The old index on the city alone was removed, because the new one does its work too: one index less to write.
+
+**Names and titles.** The site finds a word anywhere in a name, so it asked `LIKE '% word%'`, which no ordinary index can answer. Full-text indexes on `organisation.organisation_name`, `user_account.display_name` and `gig_request.title` now find the rows, and `LIKE` then keeps the exact ones, so the results stay the same. Words of one or two letters and names in Hindi or Telugu script still use `LIKE` alone. **What it costs:** every new or changed name is written to one more index.
+
+**Memory.** MySQL's default buffer pool is 128 MB. `UPGRADE_DATABASE.bat` raises it to an eighth of the computer's memory, at most 2 GB. It matters only when the data is larger than the pool.
 
 ## First estimate for full scale: 10 million candidates, 100 million applications
 
@@ -74,9 +91,9 @@ The gain grows with the table, because without the index MySQL reads all of it. 
 
 These three tables alone are about 78 GB. A laptop gives MySQL a few GB of memory, so most index lookups will have to read from the disk: expect a few milliseconds instead of a few tenths.
 
-**The query that gets worse first is Q11**, the funnel over all facts. It took 25 ms for 50,000 rows, which is 0.5 microseconds per row. For 100 million rows that is about **50 seconds** in memory, and longer from the disk. The answer is in the design already: Q12 reads `agg_application_month` and does not grow.
+**The query that gets worse first is Q11**, the funnel over all facts. It took 21 ms for 50,000 rows, which is 0.4 microseconds per row. For 100 million rows that is about **40 seconds** in memory, and longer from the disk. The answer is in the design already: Q12 reads `agg_application_month` and does not grow.
 
-**Of the queries behind a page, it is Q5**, the candidate search. MySQL starts from the city and checks each candidate there. With 31 cities, one city holds about 320,000 of 10 million candidates. A frequent skill finds 20 people quickly; a rare one makes MySQL check nearly all of them. What we would do: an index on (`current_city_id`, `total_experience_months`), and above that size a search engine beside MySQL.
+**Of the queries behind a page, it is Q5**, the candidate search. MySQL starts from the city and the experience, which are in one index, and checks the skill of each candidate there. With 31 cities, one city holds about 320,000 of 10 million candidates. A frequent skill finds 20 people quickly; a rare one makes MySQL check nearly all who have the experience. Above that size we would put a search engine beside MySQL.
 
 ## Backup and restore
 

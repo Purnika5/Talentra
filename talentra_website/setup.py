@@ -40,7 +40,8 @@ ADD_ONLY = ["audit_event", "login_attempt", "wallet_ledger", "credit_consumption
 ADD_CHANGE = ["user_account", "credential", "user_preference", "consent_record", "registered_device", "user_session", "organisation", "organisation_identifier", "organisation_user", "recruiter_mapping",
               "subscription_licence", "subscription_period", "licence_seat", "wallet", "candidate_profile", "candidate_contact", "resume_version", "job_requirement", "job_application", "interview", "job_offer", "employer_shortlist", "job_alert_preference",
               "sourcing_request", "sourcing_shortlist", "gig_worker_profile", "gig_request", "gig_application", "gig_assignment", "notification_delivery", "support_ticket"]
-ADD_REMOVE = ["candidate_skill", "candidate_language", "candidate_education", "candidate_experience", "candidate_project", "job_skill", "gig_service", "gig_availability", "gig_worker_list", "block_list"]
+ADD_REMOVE = ["candidate_accomplishment", "candidate_experience_skill", "candidate_skill", "candidate_language", "candidate_education", "candidate_experience", "candidate_project", "job_skill", "gig_service", "gig_availability", "gig_worker_list", "block_list"]
+LATER = ("candidate_accomplishment", "candidate_experience_skill")
 CHANGE_ONLY = ["city", "job_role", "skill", "industry", "qualification"]
 
 
@@ -51,6 +52,8 @@ def grants(cur, host, db, password):
     cur.execute(f"GRANT SELECT ON `{db}`.* TO {who}")
     for right, tables in (("INSERT", ADD_ONLY), ("INSERT, UPDATE", ADD_CHANGE), ("INSERT, DELETE", ADD_REMOVE), ("UPDATE", CHANGE_ONLY)):
         for t in tables:
+            if t in LATER and not first(cur, "SELECT 1 FROM information_schema.tables WHERE table_schema=%s AND table_name=%s", (db, t)):
+                continue                        # comes with UPGRADE_DATABASE.bat, which gives this right itself
             cur.execute(f"GRANT {right} ON `{db}`.`{t}` TO {who}")
 
 

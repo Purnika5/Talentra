@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from . import match
 from .core import PRICES, Bad, Forbidden, NotFound, amount, choice, day, id_list, lookup, moment, need_org, notify, route, spend, text, whole, yes
 from .db import now
 from .jobs import move, questions, send_alerts
@@ -178,6 +179,9 @@ def applicants(me, q, db):
     for s in short:
         if s["candidate"] not in seen:
             s["name"] = initials(s["name"])
+    fit = match.for_job(db, j["id"], [r["candidate"] for r in rows])
+    for r in rows:
+        r["match"] = fit.get(r["candidate"])
     return {"job": j, "counts": counts, "rows": rows, "next": NEXT, "shortlist": short}
 
 

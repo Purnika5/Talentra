@@ -255,5 +255,32 @@ Requests|अनुरोध|అభ్యర్థనలు
 Companies that download my profile may see my phone number|मेरी प्रोफ़ाइल डाउनलोड करने वाली कंपनियाँ मेरा फ़ोन नंबर देख सकती हैं|నా ప్రొఫైల్ డౌన్‌లోడ్ చేసే కంపెనీలు నా ఫోన్ నంబర్ చూడవచ్చు
 Companies that download my profile may see my email address|मेरी प्रोफ़ाइल डाउनलोड करने वाली कंपनियाँ मेरा ईमेल पता देख सकती हैं|నా ప్రొఫైల్ డౌన్‌లోడ్ చేసే కంపెనీలు నా ఈమెయిల్ చిరునామా చూడవచ్చు
 Delete my account|मेरा खाता हटाएँ|నా ఖాతాను తొలగించండి
+Dark mode|डार्क मोड|డార్క్ మోడ్
+Light mode|लाइट मोड|లైట్ మోడ్
+match|मेल|సరిపోలిక
+Missing|नहीं है|లేదు
+How well it fits you|यह आपके लिए कितना सही है|ఇది మీకు ఎంత సరిపోతుంది
+Why this score|यह स्कोर क्यों|ఈ స్కోరు ఎందుకు
+Place|जगह|ప్రదేశం
+Pay|वेतन|జీతం
+My experience|मेरा अनुभव|నా అనుభవం
+Pay a month from|मासिक वेतन कम से कम|నెల జీతం కనీసం
+Sort by|क्रम|క్రమం
+Newest first|नई पहले|కొత్తవి ముందు
+Highest pay first|ज़्यादा वेतन पहले|ఎక్కువ జీతం ముందు
+Best match first|सबसे अच्छा मेल पहले|ఉత్తమ సరిపోలిక ముందు
+List|सूची|జాబితా
+Board|बोर्ड|బోర్డు
+Move to…|यहाँ ले जाएँ…|ఇక్కడికి మార్చండి…
+Accomplishments|उपलब्धियाँ|విజయాలు
+Given by|किसने दिया|ఎవరు ఇచ్చారు
+Kind|प्रकार|రకం
+Publication|प्रकाशन|ప్రచురణ
+Patent|पेटेंट|పేటెంట్
+Award|पुरस्कार|పురస్కారం
+Volunteering|स्वयंसेवा|స్వచ్ఛంద సేవ
+Test score|परीक्षा अंक|పరీక్ష స్కోరు
+Skills used|इस्तेमाल किए गए कौशल|ఉపయోగించిన నైపుణ్యాలు
+Used as|इस काम में इस्तेमाल|ఈ పనిలో ఉపయోగించారు
 """
 WORDS = [tuple(line.split("|")) for line in _TEXT.strip().splitlines()]

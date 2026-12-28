@@ -223,6 +223,8 @@ class Lite(base.Database):
         for f, c in (("STDDEV_POP", Pop), ("STDDEV_SAMP", Samp)): self.con.create_aggregate(f, 1, c)
         self.con.execute("PRAGMA journal_mode=MEMORY"); self.con.execute("PRAGMA synchronous=OFF")
     def rows(self, sql, params=()):
+        if "information_schema" in sql:                      # db.known() asks which tables and full-text indexes there are; here are no full-text indexes
+            return [{"t": n} for n in KNOWN["tables"]] if "information_schema.tables" in sql else []
         cur = Cursor(self.con); cur.execute(sql, tuple(params))
         return [{k: base._clean(v) for k, v in r.items()} for r in cur.fetchall()]
     def read_only(self, sql, top, seconds=10):
@@ -284,6 +286,7 @@ class Demo:
         self.extra = json.loads((f / "extra.json").read_text("utf-8"))
         s = self.extra["structure"]
         KNOWN["tables"] = {t["name"]: t for t in s["tables"]}
+        base.KNOWN.update(tables=set(KNOWN["tables"]), text=set())
         studio.structure = lambda db: {**s, "tables": [{**t, "rows": db.value(f"SELECT COUNT(*) FROM {t['name']}")} for t in s["tables"]]}
         self.site = server.Site(self.db, Saved(self.db, self.extra["averages"]))
         self.site.OPEN = {**self.site.OPEN, "demo": lambda site, me, q: {"rows": self.extra["accounts"]}}

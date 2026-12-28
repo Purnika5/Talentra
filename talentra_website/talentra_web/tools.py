@@ -221,16 +221,28 @@ def middle(values, share):
     return values[lo] + (values[hi] - values[lo]) * (pos - lo)
 
 
-def jobs(db, query, offset=0, size=8, extra=None, extra_args=()):
-    """`extra` is a fixed condition from our own code, such as a job category."""
+RANKED = 300                                    # "best match first" compares the newest jobs up to this number
+
+
+def jobs(db, query, offset=0, size=8, extra=None, extra_args=(), pick=None, sort="newest", rank=None):
+    """`extra` is a fixed condition from our own code, such as a job category. `pick` holds the filters that were chosen, which win over the words.
+    `rank` gives the match scores of some jobs for the candidate who asks."""
     f, chips, unknown = understand(db, query) if query else ({}, [], [])
     base = OPEN_JOBS + (f" AND ({extra})" if extra else "")
+    f = {**f, **(pick or {})}
+    chips = [c for c in chips if c[0] not in {"pay" if k == "min" else k for k in pick or ()}]        # a filter says it already
     where, args = _where(f)
     args = [*extra_args, *args]
     found = db.rows("SELECT j.id, j.organisation_id org, j.min_salary lo, j.max_salary hi, j.currency_code cur, j.closing_date c, j.published_at p "
                     + base + where, args)
     today = dt.date.today().isoformat()
     found.sort(key=lambda r: r["p"] or "", reverse=True)
+    if sort == "pay":
+        found.sort(key=lambda r: (r["cur"] == "INR", r["hi"] or 0), reverse=True)
+    fit = {}
+    if sort == "match" and rank:
+        fit = rank([r["id"] for r in found[:RANKED]])
+        found.sort(key=lambda r: fit[r["id"]]["score"] if r["id"] in fit else -1, reverse=True)
     found.sort(key=lambda r: bool(r["c"] and r["c"] < today))        # jobs that still take applications first
     pay = sorted((r["lo"] + r["hi"]) / 24 for r in found if r["cur"] == "INR" and r["lo"] is not None and r["hi"] is not None)
     out = {"understood": [c[1] for c in chips], "unknown": unknown, "total": len(found), "companies": len({r["org"] for r in found}),
@@ -246,13 +258,17 @@ def jobs(db, query, offset=0, size=8, extra=None, extra_args=()):
         sk = {}
         for r in db.rows(f"SELECT k.job_requirement_id j, s.id, s.skill_name n FROM job_skill k JOIN skill s ON s.id=k.skill_id WHERE k.job_requirement_id IN ({marks(page)}) ORDER BY n", page):
             sk.setdefault(r["j"], []).append([r["n"], r["id"] in f.get("skills", [])])
+        if rank and not all(i in fit for i in page):
+            fit = {**fit, **rank(page)}
         for i in page:
             r = rows[i]
+            if i in fit:
+                r["match"] = fit[i]["score"]
             r["skills"], r["work"], r["closed"] = sk.get(i, []), WORK_LABEL.get(r["work"], r["work"]), bool(r["closes"] and r["closes"] < today)
             out["jobs"].append(r)
     if not found and len(chips) > 1:                  # say which word to drop, and what that would give
         for key, label in dict((c[0], c[1]) for c in chips).items():
-            less = {k: v for k, v in f.items() if k != key and not (key == "pay" and k in ("min", "max"))}
+            less = {k: v for k, v in f.items() if (k != key or k in (pick or {})) and not (key == "pay" and k in ("min", "max"))}
             w2, a2 = _where(less)
             n = db.value("SELECT COUNT(*) " + base + w2, [*extra_args, *a2])
             if n:

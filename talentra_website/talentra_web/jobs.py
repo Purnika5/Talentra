@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import datetime as dt
 
-from . import tools
-from .core import Bad, Forbidden, NotFound, need_candidate, notify, route, text, whole
+from . import match, tools
+from .core import Bad, Forbidden, NotFound, choice, need_candidate, notify, route, text, whole
 from .db import marks, now
 
 # General staffing is blue, grey and semi-white collar work; every other role counts as professional.
@@ -48,7 +48,16 @@ def search(me, q, db):
     if cat and not (cat in CATEGORIES and CATEGORIES[cat][2]):
         raise Bad("Choose a category from the list.")
     offset = whole(q, "offset", "Offset", 0, 100_000, required=False) or 0
-    out = tools.jobs(db, words, offset, extra=CATEGORIES[cat][2] if cat else None)
+    pick, sort = {}, choice(q, "sort", "an order", ("newest", "pay", "match"), required=False) or "newest"
+    for key, name, label, top in (("cities", "city", "City", 2 ** 53), ("exp", "exp", "Experience", 60), ("min", "pay", "Salary", 100_000_000)):
+        v = whole(q, name, label, 0, top, required=False)
+        if v is not None:
+            pick[key] = [v] if key == "cities" else v * 12 if key == "min" else v       # the page asks for a salary a month, the table holds a year
+    if v := choice(q, "work", "a workplace", tools.WORK_LABEL, required=False):
+        pick["work"] = v
+    if v := q.get("emp"):
+        pick["emp"] = choice(q, "emp", "a job type", {e["code"] for e in db.masters()["employment"]})
+    out = tools.jobs(db, words, offset, extra=CATEGORIES[cat][2] if cat else None, pick=pick, sort=sort, rank=(lambda ids: match.for_candidate(db, me.candidate, ids)) if me.candidate else None)
     if me.candidate and words and not offset:
         with db.tx(me.id) as tx:
             tx.insert("candidate_job_activity", candidate_profile_id=me.candidate, activity_type="search", occurred_at=now(),
@@ -79,6 +88,7 @@ def job(me, q, db):
     if me.candidate:
         j["application"] = db.row("SELECT id, application_status status, applied_at FROM job_application WHERE job_requirement_id=%s AND candidate_profile_id=%s", (jid, me.candidate))
         j["saved"] = saved_state(db, me.candidate, jid)
+        j["match"] = match.for_candidate(db, me.candidate, [jid]).get(jid)
         with db.tx(me.id) as tx:
             tx.insert("candidate_job_activity", candidate_profile_id=me.candidate, job_requirement_id=jid, activity_type="view_job", occurred_at=now(), metadata={"device": "web"})
     if "consultant" in me.roles:

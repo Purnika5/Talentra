@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import json
 
-from .core import Bad, NotFound, choice, day, in_order, lookup, need_candidate, route, text, whole, yes
-from .db import now
+from .core import Bad, NotFound, choice, day, id_list, in_order, lookup, need_candidate, route, text, whole, yes
+from .db import known, marks, now
 
 VISIBILITY = ("public", "limited", "private")
 LISTS = {
@@ -14,11 +14,19 @@ LISTS = {
                   "LEFT JOIN qualification q ON q.id=k.qualification_id WHERE k.candidate_profile_id=%s ORDER BY s DESC"),
     "experience": ("candidate_experience", "SELECT k.id, k.job_title a, k.employer_name b, k.start_date s, k.end_date e, k.is_current now FROM candidate_experience k WHERE k.candidate_profile_id=%s ORDER BY s DESC"),
     "project": ("candidate_project", "SELECT k.id, k.project_name a, CONCAT_WS(', ', k.role_name, k.outcome) b, k.start_date s, k.end_date e FROM candidate_project k WHERE k.candidate_profile_id=%s ORDER BY s DESC"),
+    "accomplishment": ("candidate_accomplishment", "SELECT k.id, k.title a, CONCAT_WS(', ', k.issuer_name, k.description) b, k.accomplishment_type_code c, k.achieved_on e FROM candidate_accomplishment k WHERE k.candidate_profile_id=%s ORDER BY e DESC, k.id DESC"),
 }
+KINDS = ("publication", "patent", "award", "volunteering", "test_score")
 
 
 def details(db, cid):
-    return {name: db.rows(sql, (cid,)) for name, (_, sql) in LISTS.items()}
+    d = {name: db.rows(sql, (cid,)) if known(db, table) else [] for name, (table, sql) in LISTS.items()}
+    links = db.rows("SELECT x.candidate_experience_id e, x.candidate_skill_id k FROM candidate_experience_skill x JOIN candidate_experience e ON e.id=x.candidate_experience_id WHERE e.candidate_profile_id=%s", (cid,)) if known(db, "candidate_experience_skill") else []
+    for r in d["experience"]:                       # which skills belong to a position, and the other way round
+        r["skills"] = [{"id": k["id"], "name": k["a"]} for k in d["skill"] if {"e": r["id"], "k": k["id"]} in links]
+    for k in d["skill"]:
+        k["used"] = [r["a"] for r in d["experience"] if {"e": r["id"], "k": k["id"]} in links]
+    return d
 
 
 @route("profile", perm="profile.edit_own")
@@ -37,7 +45,7 @@ def privacy(db, uid):
 def rescore(tx, cid):
     """The profile score is the share of ten things that are filled in. Months of experience follow from the work history."""
     p = tx.row("SELECT headline, summary, current_city_id city, date_of_birth dob FROM candidate_profile WHERE id=%s", (cid,))
-    n = {k: tx.value(f"SELECT COUNT(*) FROM {t} WHERE candidate_profile_id=%s", (cid,)) for k, (t, _) in LISTS.items()}
+    n = {k: tx.value(f"SELECT COUNT(*) FROM {t} WHERE candidate_profile_id=%s", (cid,)) for k, (t, _) in LISTS.items() if known(tx, t)}
     resume = tx.value("SELECT COUNT(*) FROM resume_version WHERE candidate_profile_id=%s", (cid,))
     done = [True, p["headline"], p["summary"], p["city"], p["dob"], n["skill"] >= 3, n["language"], n["education"], n["experience"] or n["project"], resume]
     months = tx.value("SELECT COALESCE(SUM(GREATEST(TIMESTAMPDIFF(MONTH,start_date,COALESCE(end_date,UTC_DATE())),0)),0) FROM candidate_experience WHERE candidate_profile_id=%s", (cid,))
@@ -68,6 +76,8 @@ def profile_save(me, q, tx):
 def profile_add(me, q, tx):
     cid, kind = need_candidate(me), choice(q, "kind", "a section", LISTS)
     table = LISTS[kind][0]
+    if not known(tx, table):
+        raise Bad("This section comes with the database upgrade. Run UPGRADE_DATABASE.bat first.")
     if tx.value(f"SELECT COUNT(*) FROM {table} WHERE candidate_profile_id=%s", (cid,)) >= 50:
         raise Bad("That list is full.")
     if kind in ("skill", "language"):
@@ -78,6 +88,12 @@ def profile_add(me, q, tx):
         level = choice(q, "level", "a level", ("beginner", "intermediate", "advanced", "expert") if kind == "skill" else ("basic", "conversational", "fluent", "native"))
         extra = {"years_experience": whole(q, "years", "Years", 0, 60, required=False)} if kind == "skill" else {}
         tx.insert(table, candidate_profile_id=cid, **{f"{kind}_id": other}, proficiency_level=level, **extra)
+    elif kind == "accomplishment":
+        on = day(q, "end", "Date", required=False)
+        if on and on > now().date():
+            raise Bad("The date is in the future.", field="end")
+        tx.insert(table, candidate_profile_id=cid, accomplishment_type_code=choice(q, "type", "a kind", KINDS), title=text(q, "title", "Title", 200), issuer_name=text(q, "place", "Given by", 150, required=False),
+                  achieved_on=on, description=text(q, "about", "Description", 1000, required=False))
     else:
         start, end = day(q, "start", "Start date", required=kind == "experience"), day(q, "end", "End date", required=False)
         in_order(start, end, "The end date is before the start date.", "end")
@@ -101,9 +117,28 @@ def profile_add(me, q, tx):
 @route("profile-remove", perm="profile.edit_own", write=True)
 def profile_remove(me, q, tx):
     cid, kind = need_candidate(me), choice(q, "kind", "a section", LISTS)
-    if not tx.run(f"DELETE FROM {LISTS[kind][0]} WHERE id=%s AND candidate_profile_id=%s", (whole(q, "id", "Entry"), cid)):
+    entry = whole(q, "id", "Entry")
+    if kind in ("skill", "experience") and known(tx, "candidate_experience_skill") and tx.value(f"SELECT id FROM {LISTS[kind][0]} WHERE id=%s AND candidate_profile_id=%s", (entry, cid)):
+        tx.run(f"DELETE FROM candidate_experience_skill WHERE candidate_{kind}_id=%s", (entry,))
+    if not tx.run(f"DELETE FROM {LISTS[kind][0]} WHERE id=%s AND candidate_profile_id=%s", (entry, cid)):
         raise NotFound("That entry is gone already.")
     rescore(tx, cid)
+    return {"ok": True}
+
+
+@route("skills-used", perm="profile.edit_own", write=True)
+def skills_used(me, q, tx):
+    """Which of their skills a candidate used in one position. The list replaces the one before."""
+    cid, job, ids = need_candidate(me), whole(q, "id", "Position"), id_list(q, "skills", 50)
+    if not known(tx, "candidate_experience_skill"):
+        raise Bad("This comes with the database upgrade. Run UPGRADE_DATABASE.bat first.")
+    if not tx.value("SELECT id FROM candidate_experience WHERE id=%s AND candidate_profile_id=%s", (job, cid)):
+        raise NotFound("That position is gone already.")
+    if ids and tx.value(f"SELECT COUNT(*) FROM candidate_skill WHERE candidate_profile_id=%s AND id IN ({marks(ids)})", (cid, *ids)) != len(ids):
+        raise Bad("Choose skills from your own profile.", field="skills")
+    tx.run("DELETE FROM candidate_experience_skill WHERE candidate_experience_id=%s", (job,))
+    for k in ids:
+        tx.insert("candidate_experience_skill", candidate_experience_id=job, candidate_skill_id=k)
     return {"ok": True}
 
 
@@ -123,8 +158,8 @@ def resume_draft(me, q, db):
     span = lambda r: f" ({(r['s'] or '')[:7]} to {'now' if not r['e'] else r['e'][:7]})" if r["s"] else ""
     parts = [me.name, " · ".join(filter(None, (p["headline"], p["city"])))]
     for title, lines in (("ABOUT", [p["summary"]] if p["summary"] else []), ("SKILLS", [", ".join(r["a"] for r in d["skill"])] if d["skill"] else []),
-                         ("EXPERIENCE", [f"{r['a']}, {r['b']}{span(r)}" for r in d["experience"]]), ("EDUCATION", [f"{r['a']}: {r['b']}{span(r)}" for r in d["education"]]),
-                         ("PROJECTS", [f"{r['a']}{': ' + r['b'] if r['b'] else ''}" for r in d["project"]]), ("LANGUAGES", [", ".join(f"{r['a']} ({r['b']})" for r in d["language"])] if d["language"] else [])):
+                         ("EXPERIENCE", [f"{r['a']}, {r['b']}{span(r)}" + (f"\n  Skills: {', '.join(k['name'] for k in r['skills'])}" if r["skills"] else "") for r in d["experience"]]), ("EDUCATION", [f"{r['a']}: {r['b']}{span(r)}" for r in d["education"]]),
+                         ("PROJECTS", [f"{r['a']}{': ' + r['b'] if r['b'] else ''}" for r in d["project"]]), ("ACCOMPLISHMENTS", [r["a"] + (f", {r['b']}" if r["b"] else "") + (f" ({r['e'][:4]})" if r["e"] else "") for r in d["accomplishment"]]), ("LANGUAGES", [", ".join(f"{r['a']} ({r['b']})" for r in d["language"])] if d["language"] else [])):
         if lines:
             parts.append("\n" + title + "\n" + "\n".join(lines))
     return {"title": f"{me.name}, resume"[:200], "body": "\n".join(x for x in parts if x)}

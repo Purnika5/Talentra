@@ -14,7 +14,7 @@ with zipfile.ZipFile(out / "site.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=
     with zipfile.ZipFile(wheel) as w:
         for n in w.namelist():
             if n.startswith("sqlglot/") and n.endswith(".py") or n.endswith(("LICENSE", "METADATA")): z.writestr(n, w.read(n))
-for f in ("app.js", "ui.js", "insight.js", "studio.js", "pages.js"):
+for f in ("theme.js", "app.js", "ui.js", "insight.js", "studio.js", "pages.js"):
     t = (site / "static" / f).read_text("utf-8")
     for a, b in (("Click one, then type the demo password from the setup window.", "Click one, then log in. Any password works in this demo."), ("f.elements.password.focus();", 'f.elements.password.value = "demo"; f.elements.password.focus();'),
                  ("timed on this computer with", "timed on MySQL 8 with")): t = t.replace(a, b)
@@ -22,7 +22,7 @@ for f in ("app.js", "ui.js", "insight.js", "studio.js", "pages.js"):
 css = (site / "static/style.css").read_text("utf-8") + """
 /* Bar of the demo */
 .demobar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:#dff57a;color:#00382f;padding:7px 16px;font-size:15px;font-weight:600}
-.demobar select,.demobar button{border:1.5px solid #00382f;border-radius:8px;background:#fff;color:#00382f;min-height:34px;padding:0 10px;font:inherit}
+.demobar select,.demobar button{border:1.5px solid #00382f;border-radius:8px;background:#fff;color:#00382f;color-scheme:light;min-height:34px;padding:0 10px;font:inherit}
 .demobar button{cursor:pointer;background:none}
 .demobar .state{font-weight:400}
 .demobar .state[hidden]{display:none}

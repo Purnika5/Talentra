@@ -38,11 +38,12 @@ const job = id => show("Job", "", () => api("job", { id }), j => {
   }, saved) : [empty(T("This job no longer takes applications.")), saved]);
   else if (can("sourcing.request")) todo = section("Find people for this job", "", !j.consultant_open ? empty("This company has not opened the job to consultants.") : j.request && j.request.status !== "declined" && j.request.status !== "expired" ? h("p", {}, badge(j.request.status), " ", link("My requests", "#sourcing"))
     : j.open ? form([{ k: "message", l: "Message", t: "textarea", r: true, max: 1000, ph: "Who can you find, and how fast?" }], "Ask to source", async v => { await post("source-request", { id: j.id, ...v }); say(T("Sent")); route(); }) : empty(T("This job no longer takes applications.")));
+  const fit = j.match && section("How well it fits you", "Worked out from your profile and the job. It is only a help: you can always apply.", h("p", { class: "sum" }, fitTag(j.match.score)), fitDetails(j.match), h("div", { class: "row" }, link("My profile", "#profile")));
   fill(main, h("div", { class: "pair" },
     section("About the job", "", h("p", { class: "text", lang: j.lang }, j.about)),
     section("Details", "", facts([["Salary", j.lo === null ? T("Not disclosed") : pay(j.lo, j.hi, j.cur) + " a year"], ["Experience", j.max_exp === null ? years(j.min_exp) + (j.min_exp ? "+" : "") : `${years(j.min_exp)} – ${years(j.max_exp)}`], ["Job type", j.emp], ["Workplace", j.work], ["Openings", num(j.openings)],
       ["Industry", j.industry], ["Category", j.categories.map(T).join(", ")], ["Posted", j.posted && date(j.posted)], ["Closing date", j.closes && date(j.closes)]]),
-    h("ul", { class: "chips" }, j.skills.map(s => h("li", { class: "chip" + (s.must ? " on" : "") }, s.name))))), todo);
+    h("ul", { class: "chips" }, j.skills.map(s => h("li", { class: "chip" + (s.must ? " on" : "") }, s.name))))), fit, todo);
 });
 
 const company = id => show("Company", "", () => api("company", { id }), o => {
@@ -74,10 +75,12 @@ const ADD = {
   experience: ["Experience", () => [{ k: "title", l: "Job title", r: true, max: 150 }, { k: "place", l: "Company", r: true, max: 200 }, { k: "start", l: "Start date", t: "date", r: true }, { k: "end", l: "End date", t: "date", hint: "Leave empty if you still work there." }, { k: "ref_id", l: "Job type", t: "select", o: options(lists.employment) }, { k: "about", l: "What you did", t: "textarea", max: 2000 }]],
   education: ["Education", () => [{ k: "place", l: "College or school", r: true, max: 200 }, { k: "ref_id", l: "Qualification", t: "select", o: options(lists.qualifications), r: true }, { k: "field", l: "Field of study", max: 150 }, { k: "start", l: "Start date", t: "date" }, { k: "end", l: "End date", t: "date" }]],
   project: ["Projects", () => [{ k: "title", l: "Project name", r: true, max: 200 }, { k: "field", l: "Your role", max: 150 }, { k: "start", l: "Start date", t: "date" }, { k: "end", l: "End date", t: "date" }, { k: "about", l: "Result", t: "textarea", max: 500, rows: 2 }]],
+  accomplishment: ["Accomplishments", () => [{ k: "type", l: "Kind", t: "select", r: true, o: [["publication", "Publication"], ["patent", "Patent"], ["award", "Award"], ["volunteering", "Volunteering"], ["test_score", "Test score"]].map(([a, b]) => [a, T(b)]) }, { k: "title", l: "Title", r: true, max: 200 }, { k: "place", l: "Given by", max: 150 }, { k: "end", l: "Date", t: "date" }, { k: "about", l: "Description", t: "textarea", max: 1000, rows: 2 }]],
   language: ["Languages", () => [{ k: "ref_id", l: "Language", t: "select", o: options(lists.languages), r: true }, { k: "level", l: "Level", t: "select", o: SPEAK, r: true }]],
 };
 const span = r => r.s ? `${date(r.s)} – ${r.e ? date(r.e) : T("now")}` : r.e ? date(r.e) : null;
-const entry = (kind, r) => [r.a, [r.b && (kind === "skill" || kind === "language" ? label(r.b) : r.b), kind === "skill" && r.c ? plural(r.c, "year") : null, span(r)].filter(Boolean)];
+const entry = (kind, r) => [r.a, [r.b && (kind === "skill" || kind === "language" ? label(r.b) : r.b), kind === "skill" && r.c ? plural(r.c, "year") : null, kind === "accomplishment" && T(label(r.c)), span(r), kind === "skill" && r.used?.length ? `${T("Used as")}: ${[...new Set(r.used)].join(", ")}` : null].filter(Boolean)];
+const usedSkills = r => r.skills?.length ? h("ul", { class: "chips" }, r.skills.map(s => h("li", { class: "chip" }, s.name))) : "";
 
 const profile = () => show("My profile", "", () => api("profile"), d => {
   const p = d.profile;
@@ -88,7 +91,7 @@ const profile = () => show("My profile", "", () => api("profile"), d => {
     { k: "resume_visibility", l: "Companies may read my resume", t: "checkbox", val: p.resume_visibility }, { k: "searchable", l: "Show me in candidate search", t: "checkbox", val: d.privacy.searchable }, { k: "show_phone", l: "Companies that download my profile may see my phone number", t: "checkbox", val: d.privacy.show_phone },
     { k: "show_email", l: "Companies that download my profile may see my email address", t: "checkbox", val: d.privacy.show_email }],
   "Save", async v => { await post("profile-save", v); say(T("Saved")); await refreshMe(); route(); })),
-  h("div", { class: "pair" }, Object.entries(ADD).map(([kind, [title, fields]]) => section(title, "", many(d.lists[kind], r => item(...entry(kind, r), act("Remove", "profile-remove", { kind, id: r.id })), "Nothing here yet."),
+  h("div", { class: "pair" }, Object.entries(ADD).map(([kind, [title, fields]]) => section(title, "", many(d.lists[kind], r => item(...entry(kind, r), [kind === "experience" && d.lists.skill.length > 0 && popup("Skills used", () => ask("Skills used", `${r.a}, ${r.b}`, [{ k: "skills", l: "Skills", t: "tags", o: d.lists.skill.map(s => [s.id, s.a]), val: r.skills.map(s => s.id) }], "Save", async v => { await post("skills-used", { id: r.id, ...v }); route(); })), act("Remove", "profile-remove", { kind, id: r.id })], kind === "experience" && usedSkills(r)), "Nothing here yet."),
     popup("Add", () => ask(title, "", fields(), "Add", async v => { await post("profile-add", { kind, ...v }); route(); }))))));
 });
 
@@ -125,7 +128,7 @@ const myJobs = status => show("Our jobs", me.org ? me.org.name : "", () => api("
   fill(main, !d.verified && h("p", { class: "box careful" }, "Your company is not verified yet. You can save drafts, and publish them once an admin has verified the company."),
     h("div", { class: "tabs" }, [["", "All jobs"], ["open", "Open"], ["draft", "Draft"], ["on_hold", "Paused"], ["filled", "Filled"], ["closed", "Closed"]].map(([s, t]) => h("a", { href: "#my-jobs" + (s && "/" + s), "aria-current": s === (status || "") ? "page" : undefined }, T(t)))),
     many(d.rows, j => item(h("a", { href: "#job/" + j.id }, j.title), [j.city, `${num(j.applied)} ${T("Applied").toLowerCase()}`, j.fresh > 0 && `${num(j.fresh)} ${T("new")}`, j.closes && `${T("Closing date")}: ${date(j.closes)}`].filter(Boolean),
-      [badge(j.status), link("Applicants", "#applicants/" + j.id), ["draft", "open", "on_hold"].includes(j.status) && link("Edit", "#post-job/" + j.id),
+      [badge(j.status), link("Applicants", "#applicants/" + j.id), j.applied > 0 && link("Board", "#board/" + j.id), ["draft", "open", "on_hold"].includes(j.status) && link("Edit", "#post-job/" + j.id),
         j.status === "draft" && act("Publish", "job-status", { id: j.id, to: "open" }, { plain: false, sure: `Publishing costs ₹${d.price} from your wallet.`, done: "Published" }), j.status === "on_hold" && act("Open again", "job-status", { id: j.id, to: "open" }),
         j.status === "open" && act("Pause", "job-status", { id: j.id, to: "on_hold" }), ["open", "on_hold"].includes(j.status) && act("Close", "job-status", { id: j.id, to: "closed" }, { sure: "A closed job cannot be opened again." }),
         j.status === "draft" && act("Delete", "job-status", { id: j.id, to: "deleted" }, { sure: "The draft is removed from your list." })]), "Nothing here yet."));
@@ -157,6 +160,30 @@ function stepForm(a, to) {
   return ask(label(to), "", [note], "Save", send);
 }
 
+const MOVES = { screening: "Start screening", shortlisted: "Shortlist", interview: "Plan interview", offered: "Make offer", joined: "Has joined", rejected: "Reject" };
+const movesOf = (a, next) => (next[a.status] || []).filter(s => s !== "joined" || a.offer === "accepted");
+let sortByFit = false;
+const viewTabs = (id, on) => h("div", { class: "tabs" }, [["applicants", "List"], ["board", "Board"]].map(([p, t]) => h("a", { href: `#${p}/${id}`, "aria-current": p === on ? "page" : undefined }, T(t))));
+
+/** The applicants as columns. A card is dragged to its next step, or moved with the list on the card. Steps that need facts ask for them first. */
+const board = id => show("Applicants", "", () => api("applicants", { id }), d => {
+  setHero(d.job.title, T("Applicants"), h("div", { class: "score" }, badge(d.job.status), h("a", { class: "ghost", href: "#my-jobs" }, T("Our jobs"))));
+  const steps = ["applied", "screening", "shortlisted", "interview", "offered", "joined", "rejected"], lanes = new Map(), all = Object.values(d.counts).reduce((a, b) => a + b, 0);
+  let held = null;
+  const drop = () => { held = null; for (const e of lanes.values()) e.classList.remove("can", "over", "not"); };
+  const card = a => { const to = movesOf(a, d.next); return h("article", { class: "person", draggable: to.length ? "true" : undefined,
+    ondragstart: e => { held = { a, to }; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", a.name); e.target.classList.add("drag"); for (const [s, l] of lanes) l.classList.add(to.includes(s) ? "can" : s === a.status ? "own" : "not"); },
+    ondragend: e => { e.target.classList.remove("drag"); drop(); } },
+  h("h3", {}, h("a", { href: "#candidate/" + a.candidate, draggable: "false" }, a.name)), h("p", {}, a.headline), h("div", { class: "meta" }, fitTag(a.match?.score), a.offer && a.status === "offered" && badge(a.offer)),
+  to.length > 0 && h("select", { "aria-label": `${T("Move to…")} ${a.name}`, onchange: e => { const s = e.target.value; e.target.value = ""; if (s) stepForm(a, s); } }, h("option", { value: "" }, T("Move to…")), to.map(s => h("option", { value: s }, label(s))))); };
+  for (const s of steps) {
+    const here = d.rows.filter(a => a.status === s).sort((x, y) => (y.match?.score ?? -1) - (x.match?.score ?? -1));
+    lanes.set(s, h("section", { class: "lane", "aria-label": label(s), ondragover: e => { if (held?.to.includes(s)) { e.preventDefault(); lanes.get(s).classList.add("over"); } }, ondragleave: e => { if (!lanes.get(s).contains(e.relatedTarget)) lanes.get(s).classList.remove("over"); },
+      ondrop: e => { e.preventDefault(); const a = held?.to.includes(s) && held.a; drop(); if (a) stepForm(a, s); } }, h("h2", {}, label(s), h("span", {}, num(d.counts[s] || 0))), h("div", { class: "cardlist" }, here.map(card))));
+  }
+  fill(main, viewTabs(id, "board"), h("p", { class: "note" }, "Drag a card to its next step, or choose the step on the card. The best match is on top. The score is only a help, the decision is yours.", all > d.rows.length && ` The newest ${num(d.rows.length)} of ${num(all)} are shown.`), h("div", { class: "board" }, [...lanes.values()]));
+});
+
 const applicants = (id, step) => show("Applicants", "", () => api("applicants", { id, ...(step && { status: step }) }), d => {
   setHero(d.job.title, T("Applicants"), h("div", { class: "score" }, badge(d.job.status), h("a", { class: "ghost", href: "#my-jobs" }, T("Our jobs"))));
   const all = Object.values(d.counts).reduce((a, b) => a + b, 0), order = ["applied", "screening", "shortlisted", "interview", "offered", "joined", "rejected", "withdrawn"];
@@ -166,9 +193,10 @@ const applicants = (id, step) => show("Applicants", "", () => api("applicants", 
       x.resume ? h("pre", { class: "paper" }, x.resume.body) : empty("No resume was sent."), h("ol", { class: "log" }, x.history.map(s => h("li", {}, label(s.status), h("small", {}, time(s.changed_at), s.remarks && ` · ${s.remarks}`))))); } catch (err) { fill(out, err.message); }
   } }, h("summary", {}, T("Answers, resume and steps")), out); };
   const total = step ? d.counts[step] || 0 : all;
-  fill(main, total > d.rows.length && h("p", { class: "note" }, `${num(d.rows.length)} of ${num(total)} are shown, newest first. At most 100 at a time, without deleted profiles and people who blocked your company.`), h("div", { class: "tabs" }, h("a", { href: "#applicants/" + id, "aria-current": step ? undefined : "page" }, `${T("All")} ${num(all)}`), order.filter(s => d.counts[s]).map(s => h("a", { href: `#applicants/${id}/${s}`, "aria-current": s === step ? "page" : undefined }, `${label(s)} ${num(d.counts[s])}`))),
+  if (!step) d.rows.sort((x, y) => sortByFit ? (y.match?.score ?? -1) - (x.match?.score ?? -1) : 0);
+  fill(main, viewTabs(id, "applicants"), !step && h("div", { class: "row" }, h("label", { class: "pick" }, h("input", { type: "checkbox", checked: sortByFit, onchange: e => { sortByFit = e.target.checked; route(); } }), T("Best match first"))), total > d.rows.length && h("p", { class: "note" }, `${num(d.rows.length)} of ${num(total)} are shown, newest first. At most 100 at a time, without deleted profiles and people who blocked your company.`), h("div", { class: "tabs" }, h("a", { href: "#applicants/" + id, "aria-current": step ? undefined : "page" }, `${T("All")} ${num(all)}`), order.filter(s => d.counts[s]).map(s => h("a", { href: `#applicants/${id}/${s}`, "aria-current": s === step ? "page" : undefined }, `${label(s)} ${num(d.counts[s])}`))),
     many(d.rows, a => item(h("a", { href: "#candidate/" + a.candidate }, a.name), [a.headline, a.city, years(a.months), `${T("Applied")}: ${date(a.applied_at)}`, a.interview && a.status === "interview" && `${T("Interview")}: ${time(a.interview)}`].filter(Boolean),
-      [badge(a.status), a.offer && a.status === "offered" && badge(a.offer), (d.next[a.status] || []).filter(s => s !== "joined" || a.offer === "accepted").map(s => popup({ screening: "Start screening", shortlisted: "Shortlist", interview: "Plan interview", offered: "Make offer", joined: "Has joined", rejected: "Reject" }[s], () => stepForm(a, s), s === "rejected"))], more(a)), "Nothing here yet."),
+      [fitTag(a.match?.score), badge(a.status), a.offer && a.status === "offered" && badge(a.offer), movesOf(a, d.next).map(s => popup(MOVES[s], () => stepForm(a, s), s === "rejected"))], a.match && h("details", {}, h("summary", {}, T("Why this score")), h("div", { class: "body" }, fitDetails(a.match))), more(a)), "Nothing here yet."),
     d.shortlist.length ? section("Shortlist from search and consultants", "", many(d.shortlist, s => item(h("a", { href: "#candidate/" + s.candidate }, s.name), [s.headline].filter(Boolean), badge(s.status)), "")) : "");
 });
 
@@ -206,7 +234,7 @@ const candidate = id => show("Candidate", "", () => api("candidate", { id }), c 
   can("sourcing.request") && popup("Propose for a job", async () => { const rs = (await api("my-sourcing")).rows.filter(r => r.status === "accepted" && r.job_status === "open" && r.open); if (!rs.length) return say("No company has accepted a request of yours for an open job yet."); ask("Propose for a job", "", [{ k: "request_id", l: "Job", t: "select", r: true, o: rs.map(r => [r.id, `${r.title}, ${r.org}`]) }], "Propose", async v => { await post("propose", { id: c.id, ...v }); say(T("Sent")); }); })];
   fill(main, h("div", { class: "row" }, buttons), c.hidden && h("p", { class: "box careful" }, "This person hides their name and employers until you download the profile or they apply to your company."),
     (c.email || c.phone) && section("Contact", "", facts([["Email address", c.email], ["Phone number", c.phone]])), c.summary && section("About", "", h("p", { class: "text" }, c.summary)),
-    h("div", { class: "pair" }, Object.entries(ADD).filter(([k]) => c.lists[k].length).map(([kind, [title]]) => section(title, "", many(c.lists[kind], r => item(...entry(kind, r)), "")))),
+    h("div", { class: "pair" }, Object.entries(ADD).filter(([k]) => c.lists[k].length).map(([kind, [title]]) => section(title, "", many(c.lists[kind], r => item(...entry(kind, r), "", kind === "experience" && usedSkills(r)), "")))),
     c.resume && section("Resume", "", h("pre", { class: "paper" }, c.resume.body), h("div", { class: "row" }, h("button", { type: "button", class: "small", onclick: () => window.print() }, T("Print or save as PDF")))),
     c.shortlists && c.shortlists.length > 0 && section("Shortlists", "", many(c.shortlists, s => item(h("a", { href: "#applicants/" + s.id }, s.title), "", badge(s.status)), "")));
 });

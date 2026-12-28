@@ -4,14 +4,15 @@ from __future__ import annotations
 import json
 
 from .core import Bad, Forbidden, NotFound, choice, notify, route, text, whole
-from .db import now
+from .db import now, starts
 
 
 @route("orgs", perm="org.verify")
 def orgs(me, q, db):
     status, name = choice(q, "status", "a status", ("pending", "verified", "rejected", "expired"), required=False) or "pending", str(q.get("q") or "").strip()[:80]
+    match, args = starts(db, "organisation", "o.organisation_name", name) if name else ("o.verification_status=%s", [status])
     rows = db.rows("SELECT o.id, o.organisation_name name, o.organisation_type kind, o.website, i.industry_name industry, o.verification_status ver, o.account_status st, o.created_at FROM organisation o LEFT JOIN industry i ON i.id=o.industry_id "
-                   "WHERE o.deleted_at IS NULL AND " + ("o.organisation_name LIKE %s" if name else "o.verification_status=%s") + " ORDER BY o.id DESC LIMIT 50", (name + "%" if name else status,))
+                   "WHERE o.deleted_at IS NULL AND " + match + " ORDER BY o.id DESC LIMIT 50", args)
     for r in rows:
         r["ids"] = [{"kind": x["k"].upper(), "status": x["s"], "end": x["t"][-4:] if x["t"].startswith("hmac256:") else None} for x in
                     db.rows("SELECT identifier_type k, identifier_token t, verification_status s FROM organisation_identifier WHERE organisation_id=%s", (r["id"],))]
@@ -49,9 +50,9 @@ def users(me, q, db):
     w = str(q.get("q") or "").strip()[:254]
     if len(w) < 2:
         return {"rows": []}
-    by, v = ("u.id=%s", w) if w.isdigit() and len(w) < 12 else ("u.email=%s", w.lower()) if "@" in w else ("u.phone_e164=%s", w) if w.startswith("+") else ("u.display_name LIKE %s", w + "%")
+    by, v = ("u.id=%s", w) if w.isdigit() and len(w) < 12 else ("u.email=%s", w.lower()) if "@" in w else ("u.phone_e164=%s", w) if w.startswith("+") else starts(db, "user_account", "u.display_name", w)
     return {"rows": db.rows("SELECT u.id, u.display_name name, u.email, u.account_status st, u.last_login_at seen, (SELECT GROUP_CONCAT(ar.role_name SEPARATOR ', ') FROM user_role ur JOIN access_role ar ON ar.id=ur.access_role_id WHERE ur.user_account_id=u.id) roles "
-                            f"FROM user_account u WHERE u.deleted_at IS NULL AND {by} LIMIT 30", (v,))}
+                            f"FROM user_account u WHERE u.deleted_at IS NULL AND {by} LIMIT 30", v if isinstance(v, list) else [v])}
 
 
 def staff(me):

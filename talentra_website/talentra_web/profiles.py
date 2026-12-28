@@ -4,7 +4,7 @@ from __future__ import annotations
 import random
 
 from .averages import BAND_NAMES, GOOD, pct, per
-from .db import marks
+from .db import marks, starts
 
 STAGES = [("applied", "Applied"), ("screening", "Screening"), ("shortlisted", "Shortlisted"), ("interview", "Interview"),
           ("offered", "Offered"), ("joined", "Joined"), ("rejected", "Not selected"), ("withdrawn", "Withdrawn")]
@@ -326,9 +326,9 @@ def example_id(db, avg, role):
 
 def search(db, text):
     """Names of people and companies that contain a word starting with the text."""
-    t = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    first, inner = t + "%", "% " + t + "%"
-    live = "u.deleted_at IS NULL AND u.account_status='active' AND (u.display_name LIKE %s OR u.display_name LIKE %s)"
+    company, company_args = starts(db, "organisation", "o.organisation_name", text)
+    person, args = starts(db, "user_account", "u.display_name", text)
+    live = f"u.deleted_at IS NULL AND u.account_status='active' AND {person}"
     role = lambda code: ("SELECT u.id, u.display_name name FROM access_role ar JOIN user_role ur ON ur.access_role_id=ar.id "
                          f"JOIN user_account u ON u.id=ur.user_account_id WHERE ar.role_code='{code}' AND {live} LIMIT 5")
     out = []
@@ -336,12 +336,12 @@ def search(db, text):
     def add(kind, page, rows, sub):
         out.extend({"kind": kind, "page": page, "id": r["id"], "name": r["name"], "sub": r.get("sub") or sub} for r in rows)
     add("Company", "employer", db.rows("SELECT o.id, o.organisation_name name, i.industry_name sub FROM organisation o LEFT JOIN industry i ON i.id=o.industry_id "
-        "WHERE o.organisation_type<>'institution' AND o.deleted_at IS NULL AND (o.organisation_name LIKE %s OR o.organisation_name LIKE %s) LIMIT 6", (first, inner)), "")
+        "WHERE o.organisation_type<>'institution' AND o.deleted_at IS NULL AND " + company + " LIMIT 6", company_args), "")
     add("Recruiter", "recruiter", db.rows("SELECT u.id, u.display_name name, o.organisation_name sub FROM recruiter_mapping m JOIN user_account u ON u.id=m.recruiter_user_id "
-        f"JOIN organisation o ON o.id=m.organisation_id WHERE m.is_active AND {live} LIMIT 5", (first, inner)), "")
-    add("Consultant", "consultant", db.rows(role("consultant"), (first, inner)), "Recruitment consultant")
+        f"JOIN organisation o ON o.id=m.organisation_id WHERE m.is_active AND {live} LIMIT 5", args), "")
+    add("Consultant", "consultant", db.rows(role("consultant"), args), "Recruitment consultant")
     add("Gig worker", "gig-worker", db.rows("SELECT g.id, u.display_name name, g.profile_summary sub FROM gig_worker_profile g JOIN user_account u ON u.id=g.user_account_id "
-        f"WHERE g.is_active AND {live} LIMIT 5", (first, inner)), "")
+        f"WHERE g.is_active AND {live} LIMIT 5", args), "")
     add("Candidate", "candidate", db.rows("SELECT c.id, u.display_name name, c.headline sub FROM user_account u STRAIGHT_JOIN candidate_profile c ON c.user_account_id=u.id "
-        f"WHERE {live} AND c.deleted_at IS NULL AND c.profile_visibility<>'private' LIMIT 6", (first, inner)), "")
+        f"WHERE {live} AND c.deleted_at IS NULL AND c.profile_visibility<>'private' LIMIT 6", args), "")
     return out

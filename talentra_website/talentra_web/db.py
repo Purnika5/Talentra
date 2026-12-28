@@ -8,6 +8,7 @@ import decimal
 import json
 import math
 import random
+import re
 import threading
 import time
 
@@ -224,6 +225,32 @@ def now():
 def marks(items):
     """'%s,%s,%s' for an IN (...) list."""
     return ",".join(["%s"] * len(items))
+
+
+KNOWN = {}                                      # what the database has: tables, and tables with a full-text index
+
+
+def known(db, table, kind="tables"):
+    """UPGRADE_DATABASE.bat adds tables and full-text indexes. The site also works before it has run, without what they offer."""
+    if table not in KNOWN.get(kind, ()):
+        KNOWN["tables"] = {r["t"] for r in db.rows("SELECT table_name t FROM information_schema.tables WHERE table_schema=DATABASE()")}
+        KNOWN["text"] = {r["t"] for r in db.rows("SELECT DISTINCT table_name t FROM information_schema.statistics WHERE table_schema=DATABASE() AND index_type='FULLTEXT'")}
+    return table in KNOWN[kind]
+
+
+# Words that a full-text index leaves out, besides words of one or two letters.
+NOT_INDEXED = set("about an are as at be by com de en for from how in is it la of on or that the this to was what when where who will with und www".split())
+
+
+def starts(db, table, column, text):
+    """A condition and its values: some word in the column starts with the text. The full-text index finds the rows, LIKE keeps the exact ones.
+    Short words, signs and other scripts are not in the index in a form we can rely on, so for them LIKE does all the work."""
+    t = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    sql, args = f"({column} LIKE %s OR {column} LIKE %s)", [t + "%", "% " + t + "%"]
+    words = [w for w in text.lower().split() if len(w) >= 3 and w not in NOT_INDEXED]
+    if words and re.fullmatch(r"[A-Za-z0-9 ]+", text) and known(db, table, "text"):
+        sql, args = f"(MATCH({column}) AGAINST(%s IN BOOLEAN MODE) AND {sql})", [" ".join(f"+{w}*" for w in words), *args]
+    return sql, args
 
 
 def explain_error(err):

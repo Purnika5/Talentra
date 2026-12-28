@@ -146,7 +146,7 @@ function jobCard(j) {
   const age = j.posted ? Math.max(0, Math.floor((Date.now() - asDate(j.posted)) / 864e5)) : null;
   const need = !j.exp || j.exp < 12 ? T("Freshers welcome") : `${num(j.exp / 12)}+ years`;
   return h("article", { class: "job" },
-    h("h3", {}, h("a", { href: "#job/" + j.id }, j.title), j.ver === "verified" && h("span", { class: "tag" }, T("Verified company"))),
+    h("h3", {}, h("a", { href: "#job/" + j.id }, j.title), j.ver === "verified" && h("span", { class: "tag" }, T("Verified company")), fitTag(j.match)),
     h("div", { class: "pay" }, j.lo === null ? h("small", {}, T("Not disclosed")) : [`${money(j.lo / 12, j.cur)} to ${money(j.hi / 12, j.cur)}`, h("small", {}, "a month")]),
     h("div", { class: "wide" }, h("a", { href: `#company/${j.org_id}` }, j.org), j.city ? `, ${j.city}` : ""),
     h("div", { class: "meta wide" }, [j.work, j.emp, need, age !== null && `Posted ${plural(age, "day")} ago`, `${num(j.applied)} applied`, plural(j.openings, "opening"),
@@ -158,9 +158,13 @@ function jobCard(j) {
 function jobSearch(category = "", first = "") {
   const input = h("input", { id: "job-q", "aria-label": T("Job you want"), value: first, placeholder: "remote python job in pune above 10 lakh", maxlength: 200 });
   const go = h("button", { class: "go" }, T("Search jobs")), out = h("div", { class: "out", "aria-live": "polite" }), run = runner(out, go);
+  const pickOne = (name, title, rows, any) => h("label", {}, T(title), h("select", { name, onchange: () => search() }, any && h("option", { value: "" }, T(any)), rows.map(([v, t]) => h("option", { value: v }, t))));
+  const filters = h("div", { class: "filters" }, pickOne("city", "City", options(lists.cities), "Any city"), pickOne("work", "Workplace", options(lists.work, "code"), "Any"), pickOne("emp", "Job type", options(lists.employment, "code"), "Any"),
+    pickOne("exp", "My experience", [["0", T("Fresher")], ...[1, 2, 3, 5, 8, 10].map(n => [n, plural(n, "year")])], "Any"), pickOne("pay", "Pay a month from", [20000, 40000, 60000, 80000, 100000, 150000].map(n => [n, money(n)]), "Any"),
+    pickOne("sort", "Sort by", [["", T("Newest first")], ["pay", T("Highest pay first")], ...(me.candidate ? [["match", T("Best match first")]] : [])]));
   const search = () => {
-    const q = input.value.trim();
-    const ask = { q, ...(category && { category }) };
+    const q = input.value.trim(), chosen = Object.fromEntries([...filters.querySelectorAll("select")].filter(s => s.value).map(s => [s.name, s.value]));
+    const ask = { q, ...(category && { category }), ...chosen };
     run(() => api("jobs", ask), d => {
       const list = h("div"), more = h("button", { class: "go plain", onclick: async () => {
         more.disabled = true;
@@ -181,7 +185,7 @@ function jobSearch(category = "", first = "") {
         d.total ? h("p", { class: "sum" }, bold(plural(d.total, "open job")), ` at ${plural(d.companies, "company", "companies")}.`,
           p.n ? [" Typical pay ", bold(money(p.typical)), " a month", p.n > 3 ? `, most between ${money(p.low)} and ${money(p.high)}.` : "."] : "")
           : h("div", { class: "sum" }, h("p", {}, bold("No open job matches all of that.")),
-            d.hints.length ? h("p", { class: "note" }, "Drop one of these and you get: ", d.hints.map(([l, n], i) => `${i ? "; " : ""}without “${l}” ${plural(n, "job")}`)) : h("p", { class: "note" }, "Try fewer words.")),
+            d.hints.length ? h("p", { class: "note" }, "Drop one of these and you get: ", d.hints.map(([l, n], i) => `${i ? "; " : ""}without “${l}” ${plural(n, "job")}`)) : h("p", { class: "note" }, "Try fewer words or filters.")),
         list, more);
       add(d.jobs);
     });
@@ -189,7 +193,7 @@ function jobSearch(category = "", first = "") {
   const examples = ["fresher accountant in hyderabad", "developer bangalore above 60k", "senior data analyst in mumbai", "contract delivery driver under 40k", "lead data engineer gurgaon"];
   setTimeout(search);
   return h("section", {}, h("p", { class: "note" }, "Type the job in your own words: job, skill, city, level, job type, work from home, salary or experience."),
-    h("form", { class: "row", onsubmit: e => { e.preventDefault(); search(); } }, input, go),
+    h("form", { class: "row", onsubmit: e => { e.preventDefault(); search(); } }, input, go), filters,
     h("div", { class: "chips try" }, "Try:", examples.map(t => chipButton(t, () => { input.value = t; search(); }))), out);
 }
 

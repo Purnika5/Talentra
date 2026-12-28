@@ -62,7 +62,7 @@ Log in as Admin or Super Admin. The first page is the Data studio, with these se
 | Section | What it does |
 |---|---|
 | Overview | Tables, foreign keys, rows and the most important results |
-| Stakeholder KPIs | 24 KPIs for candidates, employers, consultants, gig work, colleges, finance and the platform team, each with its meaning and SQL |
+| Stakeholder KPIs | Six trends of the last 12 months, and 24 KPIs for candidates, employers, consultants, gig work, colleges, finance and the platform team, each with its meaning and SQL |
 | SQL workspace | Your own queries, read-only, for at most 10 seconds and 500 rows, with a CSV download |
 | Table explorer | Columns, keys, links and sample rows of all tables |
 | 3D schema | All tables and foreign keys as a model that you can turn |
@@ -70,6 +70,13 @@ Log in as Admin or Super Admin. The first page is the Data studio, with these se
 | Performance | 12 important queries, timed up to 30 times, with the index that MySQL uses |
 
 The SQL workspace accepts one reading statement at a time, in a read-only transaction. Tables with passwords, sessions, devices, contact details and identity numbers are closed. Every query goes to the audit trail. The KPIs are worked out in the background: with the full database this takes several minutes the first time.
+
+## Match score, board and filters
+
+- **Match score:** candidates see it on every job, companies on every applicant. *Why this score* shows the skills that are there and missing. How it is worked out: [design decisions](../docket/docs/01_design_decisions.md#match-score).
+- **Board:** *Our jobs*, *Board*. Drag a card to its next step, or use the list on the card. Steps that need facts, such as an interview, ask for them first.
+- **Filters:** the job search has filters for city, workplace, job type, experience and pay, and can sort by date, pay or match.
+- **Dark mode:** the button is at the top. The choice stays in the browser.
 
 ## How the docket's rules are kept
 

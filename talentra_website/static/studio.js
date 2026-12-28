@@ -28,12 +28,26 @@ const overview = () => show("Overview", "The Talentra database at a glance.", as
 const kpiWait = k => k.state.errors.kpis || "The KPIs are being worked out from the whole database. This page fills in by itself.";
 const kpiCard = r => h("article", { class: "kpi" }, h("h3", {}, r.name), h("b", {}, kpiValue(r.value, r.unit)), h("p", {}, r.about), h("button", { type: "button", class: "small plain", "aria-label": "Show the SQL of " + r.name, onclick: () => openSql(r.sql) }, "Show the SQL"));
 
+const monthName = k => `${MONTHS[k.slice(4) - 1].slice(0, 3)} ${k.slice(0, 4)}`;
+/** One trend: the last full month in words, twelve columns, and the same numbers as a table. The current month is grey, because it is not over. */
+function trendCard(t) {
+  const value = v => v === null ? T("no data") : kpiValue(v, t.unit), top = Math.max(...t.points.map(p => p[1] || 0)) || 1, [last, before] = [t.points.at(-2), t.points.at(-3)];
+  const change = last[1] !== null && before[1] ? Math.round((last[1] / before[1] - 1) * 100) : null;
+  const rest = `${monthName(t.points.at(-1)[0])}, so far: ${value(t.points.at(-1)[1])}`, tip = h("p", { class: "tip", "aria-live": "polite" }, rest), say = p => () => { tip.textContent = `${monthName(p[0])}: ${value(p[1])}`; };
+  return h("article", { class: "trend" }, h("h3", {}, t.name), h("div", { class: "now" }, h("b", {}, value(last[1])), h("span", {}, `${T("in")} ${monthName(last[0])}`, change !== null && `, ${change > 0 ? "up" : change < 0 ? "down" : "no change"}${change ? ` ${num(Math.abs(change))}%` : ""} from ${monthName(before[0])}`)), h("p", {}, t.about),
+    h("div", { class: "plot", onmouseleave: () => { tip.textContent = rest; } }, t.points.map((p, i) => h("button", { type: "button", class: i === t.points.length - 1 ? "part" : undefined, "aria-label": `${monthName(p[0])}: ${value(p[1])}`, onmouseenter: say(p), onfocus: say(p), onclick: say(p) }, p[1] > 0 && h("i", { style: `height:${Math.max(p[1] / top * 100, 1.5).toFixed(1)}%` })))),
+    h("div", { class: "ends", "aria-hidden": "true" }, h("span", {}, monthName(t.points[0][0])), h("span", {}, monthName(t.points.at(-1)[0]))), tip,
+    h("details", {}, h("summary", {}, "Show as a table"), h("table", {}, h("tbody", {}, t.points.map(p => h("tr", {}, h("td", {}, monthName(p[0])), h("td", { class: "num" }, value(p[1]))))))),
+    h("div", { class: "row" }, h("button", { type: "button", class: "small plain", "aria-label": "Show the SQL of " + t.name, onclick: () => openSql(t.sql) }, "Show the SQL")));
+}
+
 const stakeholderKpis = (pick = "") => show("Stakeholder KPIs", "Each number comes straight from the database, with its meaning and its SQL.", () => api("kpis"), k => {
   if (!k.ready) waiting = () => stakeholderKpis(pick);
   const groups = [...new Set(k.rows.map(r => r.group))], slug = g => g.toLowerCase().replaceAll(" ", "-"), on = groups.find(g => slug(g) === pick);
   fill(main, studioTabs(),
     h("div", { class: "tabs sub" }, [["", "Everyone"], ...groups.map(g => [slug(g), g])].map(([s, t]) => h("a", { href: "#kpis" + (s && "/" + s), "aria-current": s === (on ? pick : "") ? "page" : undefined }, t))),
     !k.ready && h("p", { class: "note" }, kpiWait(k)),
+    !on && k.trends.length > 0 && section("The last 12 months", "Point at a column to see its month. The grey column is the current month, which is not over yet.", h("div", { class: "trends" }, k.trends.map(trendCard))),
     groups.filter(g => !on || g === on).map(g => section(g, "", h("div", { class: "kpis" }, k.rows.filter(r => r.group === g).map(kpiCard)))),
     (!on || on === "Employers and recruiters") && k.ready && section("Where good applications come from", "Results by the way the candidate applied.",
       tableOf(["Source", "Applications", "Shortlisted or further", "Joined", "Joined, share"], k.sources.map(s => [label(s.source), s.applications, s.shortlisted_or_further, s.joined, num(s.joined / s.applications * 100) + "%"])),

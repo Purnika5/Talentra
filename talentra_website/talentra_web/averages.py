@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from .db import Error, explain_error
+from .db import Error, explain_error, known
 
 BAND = ("CASE WHEN c.total_experience_months=0 THEN 0 WHEN c.total_experience_months<36 THEN 1 "
         "WHEN c.total_experience_months<60 THEN 2 ELSE 3 END")
@@ -19,7 +19,7 @@ BAND_NAMES = ["freshers", "candidates with under 3 years of experience",
 GOOD = "('shortlisted','interview','offered','joined')"
 FINGERPRINT_TABLES = ["user_account", "job_requirement", "job_application", "interview", "gig_rating", "wallet_ledger",
                       "application_status_history", "candidate_skill", "profile_view_history", "audit_event", "fact_gig"]
-VERSION = 2
+VERSION = 3
 
 
 def pct(a, b):
@@ -170,7 +170,7 @@ class Averages:
         return bool(a and b) and len(a) == len(b) and a[0] == b[0] and all(abs(x - y) <= max(50, 0.02 * max(x, y)) for x, y in zip(a[1:], b[1:]))
 
     def fingerprint(self):
-        return [VERSION] + [self.db.value(f"SELECT COALESCE(MAX(id),0) FROM {t}") for t in FINGERPRINT_TABLES]
+        return [10 * VERSION + known(self.db, "agg_application_month")] + [self.db.value(f"SELECT COALESCE(MAX(id),0) FROM {t}") for t in FINGERPRINT_TABLES]
 
     def refresh(self, force=False):
         """Start the background work if the data changed since the last time."""

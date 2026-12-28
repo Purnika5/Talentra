@@ -1,6 +1,6 @@
 # Seed validation report: talentra
 
-24 December 2026, 12:55. Linux 6.18.44-fc-v5705, 2 CPU cores, x86_64, MySQL 8.0.46-0ubuntu0.24.04.6, buffer pool 4.00 GB. **0 checks failed.** A result of 0 means that no row breaks the rule.
+28 December 2026, 10:34. Linux 6.18.44-fc-v5796, 2 CPU cores, x86_64, MySQL 8.0.46-0ubuntu0.24.04.6, buffer pool 4.00 GB. **0 checks failed.** A result of 0 means that no row breaks the rule.
 
 ## Rules
 
@@ -21,6 +21,7 @@
 | Section 3 | Jobs written by someone outside the company | 0 | Pass |
 | Section 3 | Views by someone the candidate blocked | 0 | Pass |
 | Section 3 | Recruiters who may register candidates | 0 | Pass |
+| Section 4 | Skills linked to a position of another candidate | 0 | Pass |
 | Pipeline | Applications without a history | 0 | Pass |
 | Pipeline | Star schema rows with another status than the application | 0 | Pass |
 
@@ -120,6 +121,7 @@
 | candidate_career_preference.currency_code | currency | 0 | Pass |
 | organisation_detail.company_size_code | company_size | 0 | Pass |
 | candidate_activity_log.activity_code | candidate_activity | 0 | Pass |
+| candidate_accomplishment.accomplishment_type_code | accomplishment_type | 0 | Pass |
 
 ## Rows in each table
 
@@ -129,13 +131,14 @@
 | agg_application_month | 294 |
 | agg_gig_month | 30 |
 | agg_job_trend_month | 365 |
-| agg_kpi_day | 8 |
+| agg_kpi_day | 16 |
 | agg_organisation_month | 1,758 |
 | application_answer | 0 |
 | application_status_history | 123,500 |
 | assessment | 10 |
 | audit_event | 14,569 |
 | block_list | 1,001 |
+| candidate_accomplishment | 3,315 |
 | candidate_activity_log | 17,000 |
 | candidate_assessment | 2,500 |
 | candidate_career_preference | 9,937 |
@@ -143,6 +146,7 @@
 | candidate_contact | 20,000 |
 | candidate_education | 16,000 |
 | candidate_experience | 14,000 |
+| candidate_experience_skill | 42,000 |
 | candidate_job_activity | 20,000 |
 | candidate_language | 18,000 |
 | candidate_preferred_city | 9,623 |
@@ -213,8 +217,8 @@
 | questionnaire | 500 |
 | questionnaire_question | 2,000 |
 | recruiter_mapping | 330 |
-| reference_code | 231 |
-| reference_code_translation | 693 |
+| reference_code | 236 |
+| reference_code_translation | 708 |
 | referral_event | 1,000 |
 | registered_device | 15,232 |
 | resume_template | 5 |

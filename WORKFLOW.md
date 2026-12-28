@@ -195,6 +195,8 @@ The server only accepts requests from its own pages on the same computer.
 
 **`averages.py`** works out the averages that those figures are compared with. This reads millions of rows, so it runs in the background and saves the result in a `.cache` folder. It starts again only when the amount of data has clearly changed.
 
+**`match.py`** works out how well a candidate and a job fit, from 0 to 100, with the reasons. `jobs.py` uses it for candidates and `company.py` for companies.
+
 **`tools.py`** holds the logic of the smart tools: understanding a job search typed in everyday words, checking a recruiter's phone number, showing usual salaries, and scoring a message for signs of a scam. These tools use fixed rules and SQL, not AI.
 
 ## How the frontend and backend work together

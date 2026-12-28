@@ -6,7 +6,7 @@ import secrets
 
 from .company import CURRENCIES, active_org
 from .core import Bad, Forbidden, NotFound, amount, choice, moment, need_org, notify, route, text, whole, yes
-from .db import now
+from .db import now, starts
 
 
 def need_gig(me):
@@ -19,8 +19,8 @@ def need_gig(me):
 def gigs(me, q, db):
     """Open gigs that have not ended, soonest first."""
     words, off = str(q.get("q") or "").strip()[:80], whole(q, "offset", "Page", 0, 100_000, required=False) or 0
-    args = [now()] + ([f"%{words.replace('%', '').replace('_', ' ')}%"] if words else [])
-    where = "WHERE g.gig_status='open' AND g.ends_at>%s" + (" AND g.title LIKE %s" if words else "")
+    match, args = starts(db, "gig_request", "g.title", words) if words else ("1=1", [])
+    args, where = [now(), *args], f"WHERE g.gig_status='open' AND g.ends_at>%s AND {match}"
     if me.gig:                                     # a requester who blacklisted this worker does not get their applications
         where += " AND NOT EXISTS (SELECT 1 FROM gig_worker_list l WHERE l.requester_user_id=g.created_by_user_id AND l.gig_worker_profile_id=%s AND l.list_type='blacklist')"
         args.append(me.gig)

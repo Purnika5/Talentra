@@ -69,6 +69,27 @@ CREATE TABLE IF NOT EXISTS candidate_certification (
  CONSTRAINT chk_candidate_certification_dates CHECK(expires_on IS NULL OR issued_on IS NULL OR expires_on>=issued_on)
 ) ENGINE=InnoDB COMMENT='Licences and certificates';
 
+CREATE TABLE IF NOT EXISTS candidate_accomplishment (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ candidate_profile_id BIGINT UNSIGNED NOT NULL, accomplishment_type_code VARCHAR(60) NOT NULL, title VARCHAR(200) NOT NULL,
+ issuer_name VARCHAR(150) NULL, achieved_on DATE NULL, description VARCHAR(1000) NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, created_by BIGINT UNSIGNED NULL,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, updated_by BIGINT UNSIGNED NULL,
+ KEY idx_candidate_accomplishment_candidate_profile_id_achieved_on(candidate_profile_id,achieved_on),
+ CONSTRAINT fk_candidate_accomplishment_candidate FOREIGN KEY(candidate_profile_id) REFERENCES candidate_profile(id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Publications, patents, awards, volunteering and test scores';
+
+CREATE TABLE IF NOT EXISTS candidate_experience_skill (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ candidate_experience_id BIGINT UNSIGNED NOT NULL, candidate_skill_id BIGINT UNSIGNED NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, created_by BIGINT UNSIGNED NULL,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, updated_by BIGINT UNSIGNED NULL,
+ CONSTRAINT uq_candidate_experience_skill_experience_id_skill_id UNIQUE(candidate_experience_id,candidate_skill_id),
+ KEY idx_candidate_experience_skill_candidate_skill_id(candidate_skill_id),
+ CONSTRAINT fk_candidate_experience_skill_experience FOREIGN KEY(candidate_experience_id) REFERENCES candidate_experience(id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT fk_candidate_experience_skill_skill FOREIGN KEY(candidate_skill_id) REFERENCES candidate_skill(id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='In which position a candidate used a skill';
+
 CREATE TABLE IF NOT EXISTS organisation_detail (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  organisation_id BIGINT UNSIGNED NOT NULL, about_text VARCHAR(4000) NULL, company_size_code VARCHAR(60) NULL, founded_year SMALLINT UNSIGNED NULL,
@@ -384,6 +405,11 @@ INSERT INTO reference_code(domain_code,code,sort_order) VALUES
 ('work_authorisation','work_permit',30),
 ('work_authorisation','needs_sponsorship',40),
 ('work_authorisation','not_stated',50),
+('accomplishment_type','publication',10),
+('accomplishment_type','patent',20),
+('accomplishment_type','award',30),
+('accomplishment_type','volunteering',40),
+('accomplishment_type','test_score',50),
 ('candidate_activity','login',10),
 ('candidate_activity','profile_update',20),
 ('candidate_activity','resume_create',30),
@@ -639,6 +665,21 @@ INSERT INTO tmp_label VALUES
 ('view_job','en','Viewed a job'),
 ('view_job','hi','नौकरी देखी'),
 ('view_job','te','ఉద్యోగం చూశారు'),
+('publication','en','Publication'),
+('publication','hi','प्रकाशन'),
+('publication','te','ప్రచురణ'),
+('patent','en','Patent'),
+('patent','hi','पेटेंट'),
+('patent','te','పేటెంట్'),
+('award','en','Award'),
+('award','hi','पुरस्कार'),
+('award','te','పురస్కారం'),
+('volunteering','en','Volunteering'),
+('volunteering','hi','स्वयंसेवा'),
+('volunteering','te','స్వచ్ఛంద సేవ'),
+('test_score','en','Test score'),
+('test_score','hi','परीक्षा अंक'),
+('test_score','te','పరీక్ష స్కోరు'),
 ('save_job','en','Saved a job'),
 ('save_job','hi','नौकरी सहेजी'),
 ('save_job','te','ఉద్యోగం సేవ్ చేశారు'),
@@ -903,9 +944,12 @@ BEGIN
   ELSEIF kind='column' THEN
     SELECT COUNT(*) INTO have FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=tab AND column_name=obj;
     SET @tmp_sql=CONCAT('ALTER TABLE `',tab,'` ADD COLUMN `',obj,'` ',body);
+  ELSEIF kind='drop index' THEN
+    SELECT COUNT(*)=0 INTO have FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=tab AND index_name=obj;
+    SET @tmp_sql=CONCAT('ALTER TABLE `',tab,'` DROP INDEX `',obj,'`');
   ELSE
     SELECT COUNT(*) INTO have FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=tab AND index_name=obj;
-    SET @tmp_sql=CONCAT('ALTER TABLE `',tab,'` ADD INDEX `',obj,'` ',body);
+    SET @tmp_sql=CONCAT('ALTER TABLE `',tab,'` ADD ',IF(kind='fulltext','FULLTEXT ',''),'INDEX `',obj,'` ',body);
   END IF;
   IF have=0 THEN PREPARE s FROM @tmp_sql; EXECUTE s; DEALLOCATE PREPARE s; END IF;
 END//
@@ -949,6 +993,13 @@ CALL sp_tmp_step('check','user_session','chk_user_session_dates','last_activity_
 CALL sp_tmp_step('check','wallet_ledger','chk_wallet_ledger_reversal',"entry_type<>'reversal' OR original_entry_id IS NOT NULL");
 CALL sp_tmp_step('index','audit_event','idx_audit_event_action_code_event_time','(action_code,event_time)');
 CALL sp_tmp_rename_index();
+-- Candidate search reads one city and a range of experience, so both are in one index. The index on the city alone is then superfluous.
+CALL sp_tmp_step('index','candidate_profile','idx_candidate_profile_current_city_id_total_experience_months','(current_city_id,total_experience_months)');
+CALL sp_tmp_step('drop index','candidate_profile','idx_candidate_profile_current_city_id','');
+-- Names and titles are searched by the start of any word. LIKE '% word%' reads the whole table; a full-text index does not.
+CALL sp_tmp_step('fulltext','organisation','idx_organisation_organisation_name','(organisation_name)');
+CALL sp_tmp_step('fulltext','user_account','idx_user_account_display_name','(display_name)');
+CALL sp_tmp_step('fulltext','gig_request','idx_gig_request_title','(title)');
 DROP PROCEDURE sp_tmp_step;
 DROP PROCEDURE sp_tmp_rename_index;
 
@@ -1804,6 +1855,36 @@ BEGIN
   END IF;
 END//
 
+DROP TRIGGER IF EXISTS trg_candidate_accomplishment_code_insert//
+CREATE TRIGGER trg_candidate_accomplishment_code_insert BEFORE INSERT ON candidate_accomplishment FOR EACH ROW
+BEGIN
+  IF NEW.accomplishment_type_code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reference_code WHERE domain_code='accomplishment_type' AND code=CONVERT(NEW.accomplishment_type_code USING utf8mb4) COLLATE utf8mb4_bin AND is_active) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='candidate_accomplishment.accomplishment_type_code is not an active code of reference_code.accomplishment_type';
+  END IF;
+END//
+DROP TRIGGER IF EXISTS trg_candidate_accomplishment_code_update//
+CREATE TRIGGER trg_candidate_accomplishment_code_update BEFORE UPDATE ON candidate_accomplishment FOR EACH ROW
+BEGIN
+  IF NOT (NEW.accomplishment_type_code <=> OLD.accomplishment_type_code) AND NEW.accomplishment_type_code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reference_code WHERE domain_code='accomplishment_type' AND code=CONVERT(NEW.accomplishment_type_code USING utf8mb4) COLLATE utf8mb4_bin AND is_active) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='candidate_accomplishment.accomplishment_type_code is not an active code of reference_code.accomplishment_type';
+  END IF;
+END//
+-- A skill can only be linked to a position of the same candidate.
+DROP TRIGGER IF EXISTS trg_candidate_experience_skill_owner_insert//
+CREATE TRIGGER trg_candidate_experience_skill_owner_insert BEFORE INSERT ON candidate_experience_skill FOR EACH ROW
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM candidate_experience e JOIN candidate_skill k ON k.candidate_profile_id=e.candidate_profile_id WHERE e.id=NEW.candidate_experience_id AND k.id=NEW.candidate_skill_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='The skill and the position belong to different candidates';
+  END IF;
+END//
+DROP TRIGGER IF EXISTS trg_candidate_experience_skill_owner_update//
+CREATE TRIGGER trg_candidate_experience_skill_owner_update BEFORE UPDATE ON candidate_experience_skill FOR EACH ROW
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM candidate_experience e JOIN candidate_skill k ON k.candidate_profile_id=e.candidate_profile_id WHERE e.id=NEW.candidate_experience_id AND k.id=NEW.candidate_skill_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='The skill and the position belong to different candidates';
+  END IF;
+END//
+
 -- Append-only: logs, ledgers and histories. Nobody can change or delete a row, not even the owner of the database.
 DROP TRIGGER IF EXISTS trg_audit_event_append_only_bu//
 CREATE TRIGGER trg_audit_event_append_only_bu BEFORE UPDATE ON audit_event FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='audit_event is append-only'//
@@ -2165,8 +2246,9 @@ BEGIN
   IF c IS NOT NULL THEN
     UPDATE candidate_profile SET first_name='Deleted',last_name=NULL,date_of_birth=NULL,headline=NULL,summary=NULL,current_city_id=NULL,profile_visibility='private',resume_visibility=FALSE,deleted_at=COALESCE(deleted_at,UTC_TIMESTAMP()),updated_by=p_actor_id WHERE id=c;
     UPDATE resume_version SET resume_title='Deleted',resume_body='Deleted',updated_by=p_actor_id WHERE candidate_profile_id=c;
-    DELETE FROM candidate_contact WHERE candidate_profile_id=c; DELETE FROM candidate_education WHERE candidate_profile_id=c; DELETE FROM candidate_experience WHERE candidate_profile_id=c;
-    DELETE FROM candidate_project WHERE candidate_profile_id=c; DELETE FROM candidate_certification WHERE candidate_profile_id=c;
+    DELETE FROM candidate_contact WHERE candidate_profile_id=c; DELETE FROM candidate_education WHERE candidate_profile_id=c;
+    DELETE x FROM candidate_experience_skill x JOIN candidate_experience e ON e.id=x.candidate_experience_id WHERE e.candidate_profile_id=c; DELETE FROM candidate_experience WHERE candidate_profile_id=c;
+    DELETE FROM candidate_project WHERE candidate_profile_id=c; DELETE FROM candidate_certification WHERE candidate_profile_id=c; DELETE FROM candidate_accomplishment WHERE candidate_profile_id=c;
     DELETE FROM candidate_career_preference WHERE candidate_profile_id=c; DELETE FROM candidate_preferred_city WHERE candidate_profile_id=c;
   END IF;
   INSERT INTO audit_event(actor_user_id,action_code,entity_name,entity_id,event_time) VALUES(p_actor_id,'user_account.anonymise','user_account',p_user_id,UTC_TIMESTAMP());
@@ -2230,9 +2312,13 @@ BEGIN
     UNION ALL SELECT DATE(t),'money_received_inr',SUM(amount),'INR',t FROM payment_order WHERE payment_status='paid' AND currency_code='INR';
 END//
 
--- Once a night. The retention event is switched OFF, because it removes personal data. Switch it on with: ALTER EVENT ev_apply_retention ENABLE;
+-- Fills the star schema and the KPI values of the day, once a day. A laptop is not always on, so the event looks every hour and works only if today is missing.
 DROP EVENT IF EXISTS ev_refresh_analytics//
-CREATE EVENT ev_refresh_analytics ON SCHEDULE EVERY 1 DAY STARTS CURRENT_DATE+INTERVAL 1 DAY+INTERVAL 20 HOUR ON COMPLETION PRESERVE DISABLE DO CALL sp_refresh_analytics()//
+CREATE EVENT ev_refresh_analytics ON SCHEDULE EVERY 1 HOUR STARTS CURRENT_TIMESTAMP+INTERVAL 1 HOUR ON COMPLETION PRESERVE ENABLE DO
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM agg_kpi_day WHERE snapshot_date=UTC_DATE()) THEN CALL sp_refresh_analytics(); END IF;
+END//
+-- Retention is switched OFF, because it removes personal data. Switch it on with: ALTER EVENT ev_apply_retention ENABLE;
 DROP EVENT IF EXISTS ev_apply_retention//
 CREATE EVENT ev_apply_retention ON SCHEDULE EVERY 1 DAY STARTS CURRENT_DATE+INTERVAL 1 DAY+INTERVAL 21 HOUR ON COMPLETION PRESERVE DISABLE DO CALL sp_apply_retention(1000)//
 DELIMITER ;
@@ -2268,6 +2354,18 @@ INSERT IGNORE INTO candidate_preferred_city(candidate_profile_id,city_id,sort_or
 INSERT INTO candidate_certification(candidate_profile_id,certification_name,issuer_name,issued_on)
   SELECT c.id,ELT(1+MOD(c.id,4),'Cloud Practitioner (sample)','Data Analysis (sample)','Project Management (sample)','Electrical Safety (sample)'),'Sample Institute','2025-01-01'+INTERVAL MOD(c.id*13,600) DAY FROM candidate_profile c
   WHERE MOD(c.id,8)=0 AND c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM candidate_certification x WHERE x.candidate_profile_id=c.id);
+-- Only when the tables are still empty, so that running this again never adds sample rows to real people.
+SET @accomplishment_empty=(SELECT COUNT(*)=0 FROM (SELECT 1 FROM candidate_accomplishment LIMIT 1) x);
+INSERT INTO candidate_accomplishment(candidate_profile_id,accomplishment_type_code,title,issuer_name,achieved_on)
+  SELECT c.id,ELT(1+MOD(c.id,5),'publication','patent','award','volunteering','test_score'),ELT(1+MOD(c.id,5),'Paper on local hiring (sample)','Tool holder design (sample)','Employee of the year (sample)','Weekend teaching (sample)','English test, band 7 (sample)'),
+    IF(MOD(c.id,4)=0,NULL,'Sample Institute'),'2024-01-01'+INTERVAL MOD(c.id*11,900) DAY FROM candidate_profile c
+  WHERE MOD(c.id,3)=0 AND c.deleted_at IS NULL AND @accomplishment_empty;
+-- The skills of a candidate are spread over the positions, the newest position first.
+SET @link_empty=(SELECT COUNT(*)=0 FROM (SELECT 1 FROM candidate_experience_skill LIMIT 1) x);
+INSERT INTO candidate_experience_skill(candidate_experience_id,candidate_skill_id)
+  SELECT e.id,k.id FROM (SELECT id,candidate_profile_id,ROW_NUMBER() OVER(PARTITION BY candidate_profile_id ORDER BY start_date DESC,id) n,COUNT(*) OVER(PARTITION BY candidate_profile_id) m FROM candidate_experience) e
+  JOIN (SELECT id,candidate_profile_id,ROW_NUMBER() OVER(PARTITION BY candidate_profile_id ORDER BY years_experience DESC,id) n FROM candidate_skill) k
+    ON k.candidate_profile_id=e.candidate_profile_id AND (e.n=1 AND k.n<=3 OR e.n=1+MOD(k.n,e.m)) WHERE @link_empty;
 INSERT INTO organisation_detail(organisation_id,about_text,company_size_code,founded_year,content_language_id)
   SELECT o.id,CONCAT(o.organisation_name,' is a made-up company in the sample data.'),ELT(1+MOD(o.id,6),'size_1_10','size_11_50','size_51_200','size_201_1000','size_1001_5000','size_5001_plus'),1960+MOD(o.id*17,64),(SELECT id FROM language WHERE language_code='en')
   FROM organisation o WHERE NOT EXISTS (SELECT 1 FROM organisation_detail d WHERE d.organisation_id=o.id);

@@ -98,9 +98,20 @@ The periods are our proposal. The company's legal team has to confirm them.
 
 A star schema: `fact_application` (one row per application) and `fact_gig` (one row per assignment), with `dim_date`, `dim_job`, `dim_organisation` and `dim_candidate`. The dimensions are slowly changing, type 2: `effective_from`, `effective_to`, `is_current`, with a unique key on the business id and `effective_from`. `dim_candidate` holds an experience band and a city, and no name.
 
-Five aggregates are filled only by `sp_refresh_analytics`. The refresh adds new facts, follows changed statuses, writes a new version of a job whose title changed, and then rebuilds the aggregates. `ev_refresh_analytics` runs it once a night when the event scheduler is on; it is also delivered switched off.
+Five aggregates are filled only by `sp_refresh_analytics`. The refresh adds new facts, follows changed statuses, writes a new version of a job whose title changed, and then rebuilds the aggregates. `ev_refresh_analytics` runs it once a day. A laptop is not always on at night, so the event looks every hour and works only if the values of today are missing. The page *Stakeholder KPIs* also shows six values for each of the last 12 months.
 
 Section 8 with the KPI list is missing from our copy. We defined 24 KPIs by stakeholder. They are on the page *Stakeholder KPIs* of the website, each with its meaning and SQL.
+
+## Match score
+
+The website compares a candidate with a job and shows a score from 0 to 100 with its reasons (`talentra_web/match.py`).
+
+| Part | Points | Rule |
+|---|---|---|
+| Skills | 60 | Share of the job's skills that the candidate has. A required skill counts twice. |
+| Experience, place and pay | 40 | 20 for the years, 15 for the city or work from home, 5 for the wished salary. They count only in the same share as the skills fit. |
+
+**Decisions.** It is worked out when it is needed and not stored, so it is never out of date and needs no table. It uses no name, age, gender or language. It sorts and explains, and never rejects anyone. A company does not see the wishes about salary and places. **What we gave up:** sorting by match compares only the newest 300 jobs of a search.
 
 ## Partitioning plan (B73)
 
@@ -125,7 +136,7 @@ Each one is a decision, with its reason and its risk.
 | 2 | 1: index names | Two names would be longer than the 64 characters MySQL allows. The last column is left out. | Limit of MySQL | None: the columns are in the dictionary. |
 | 3 | 1: primary keys are named `id` | `dim_date.date_key`, `dim_job.job_key`, `dim_organisation.organisation_key`, `dim_candidate.candidate_key` | Usual in star schemas; keeps the key apart from the business id | None: only the analytics layer uses them. |
 | 4 | 2: foreign keys | `audit_event`, `external_reference`, `wallet_ledger`, `credit_consumption` and `social_share_event` hold a table name and an id | One column refers to many tables | A reference can point nowhere. Rows are never deleted from the tables they mostly refer to. |
-| 5 | 3: enumerations in a lookup table | One shared table `reference_code` for 72 columns. Triggers check the value instead of foreign keys. | 50 small tables with the same columns would add 50 joins and no information | Triggers cost time on every insert, and `LOAD DATA` or a replica with other settings could skip nothing but must run them. The test and the validation report check all columns. |
+| 5 | 3: enumerations in a lookup table | One shared table `reference_code` for 73 columns. Triggers check the value instead of foreign keys. | 50 small tables with the same columns would add 50 joins and no information | Triggers cost time on every insert, and `LOAD DATA` or a replica with other settings could skip nothing but must run them. The test and the validation report check all columns. |
 | 6 | 3: enumerations | Codes that arrive from outside or from the program (`provider_code`, `gateway_code`, `notification_type`, `event_type`, `action_code`, `destination_code`, `qualification.level_code`) have no code list | A new provider or event must not stop an incoming message | Spelling mistakes are possible. They are written by programs, never typed by people. |
 | 7 | 3: timestamps with the time zone of the source | Not stored. All times are UTC and are shown in the time zone of the viewer's browser. | Only interviews and gigs in person depend on a place, and the place is known from the city | An interview could be shown in the viewer's time, not in the time of the place. |
 | 8 | 4: four audit columns | Missing in the four `dim_` tables and the five `agg_` tables | Only the refresh writes them. Dimensions have `effective_from`; aggregates have `refreshed_at`. | None |

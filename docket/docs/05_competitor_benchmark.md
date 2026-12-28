@@ -11,7 +11,7 @@ About Monster: the job board was sold to Bold in July 2025 after a Chapter 11 fi
 | Headline and summary | Yes [1] | Summary [9] | Yes [5] | `candidate_profile` | Matches |
 | Work experience | Yes [1][2] | Yes [8][9] | Yes [5] | `candidate_experience` | Matches |
 | Education | Yes [1] | Yes [8][9] | Yes [5] | `candidate_education` | Matches |
-| Skills | Key skills and IT skills [1] | Yes [9] | Yes, tied to a position [6] | `candidate_skill` with level and years | Matches; **falls short** of LinkedIn's link to a position |
+| Skills | Key skills and IT skills [1] | Yes [9] | Yes, tied to a position [6] | `candidate_skill` with level and years, `candidate_experience_skill` for the position | Matches |
 | Projects | Yes [1] | Not found | Yes [5] | `candidate_project`, also for gigs, with outcome | Exceeds |
 | Languages | Yes [2] | Yes [9] | Yes [5] | `candidate_language` with level | Matches |
 | Certifications | Yes [2] | Searchable [7] | Yes [5] | `candidate_certification` | Matches |
@@ -20,7 +20,7 @@ About Monster: the job board was sold to Bold in July 2025 after a Chapter 11 fi
 | Preferred places, relocation | Yes [4] | Willing to relocate [7] | Location preferences [10] | `candidate_preferred_city`, `is_willing_to_relocate` | Matches |
 | Work authorisation | Not found | Yes [7] | As a screening question [11] | `work_authorisation_code` | Matches Monster |
 | Veteran status | Not found | Yes [7] | Not found | Not stored | **Falls short, on purpose:** it is a sensitive personal fact, and nothing on the platform needs it |
-| Publications, patents, awards, test scores, volunteering | "Accomplishments" [2] | Not found | Yes, separate sections [5] | Only scores (`candidate_assessment`) | **Falls short.** Could be added as one table `candidate_accomplishment` |
+| Publications, patents, awards, test scores, volunteering | "Accomplishments" [2] | Not found | Yes, separate sections [5] | `candidate_accomplishment` for all five kinds | Matches |
 | Recommendations, endorsements | Not found | Not found | Yes [5] | Only ratings of gig workers | **Falls short.** Talentra is not a social network |
 | Courses | Not found | Training history [8] | Yes [5] | `course_enrolment` | Matches |
 | Resume versions with layout and language | Resume templates [2] | Several resumes [8] | Not found | `resume_version`, `resume_template` | Matches |
@@ -53,7 +53,7 @@ About Monster: the job board was sold to Bold in July 2025 after a Chapter 11 fi
 | Device limit for each licence, enforced in the database | `user_session`, trigger | Not found |
 | Every label and code in English, Hindi and Telugu | `ui_translation`, `reference_code_translation` | Not found |
 
-**Conclusion.** Talentra matches the three platforms on the core of a profile and a job. It goes further on gigs, consultants, privacy (blocking, download trail) and money. It falls short on social proof, accomplishments, company branding and linking a skill to a position. We added notice period, salary wishes, preferred cities, certificates and company size **because of this comparison**.
+**Conclusion.** Talentra matches the three platforms on the core of a profile and a job. It goes further on gigs, consultants, privacy (blocking, download trail) and money. It falls short on social proof and company branding. We added notice period, salary wishes, preferred cities, certificates and company size **because of this comparison**.
 
 ## Sources
 

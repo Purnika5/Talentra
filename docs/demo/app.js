@@ -12,10 +12,10 @@ const NAV = [                                       // address, label, who sees 
 /** The first page after signing in. */
 const start = () => me.staff ? "overview" : me.org && can("job.edit_own_org") ? "my-jobs" : can("campus.manage_drives") ? "students" : can("sourcing.request") ? "sourcing" : me.gig && !me.candidate ? "gig-profile" : "home";
 
-const ROUTE = { home, jobs, job, company, applications, profile, resume, tests, alerts, blocks, "my-jobs": myJobs, "post-job": postJob, applicants, find, candidate, consultants, sourcing, team, students, gigs, "gig-profile": gigProfile, "my-gigs": myGigs, wallet, notifications, support, account, login, register,
+const ROUTE = { home, jobs, job, company, applications, profile, resume, tests, alerts, blocks, "my-jobs": myJobs, "post-job": postJob, applicants, board, find, candidate, consultants, sourcing, team, students, gigs, "gig-profile": gigProfile, "my-gigs": myGigs, wallet, notifications, support, account, login, register,
   orgs: (s, q) => orgs(s === "find" ? "pending" : s, q), users, audit, "all-tickets": allTickets, master, platform, overview, kpis: stakeholderKpis, sql: sqlWorkspace, tables: tableExplorer, schema: schema3d, simulator: hiringSimulator, performance: performancePage, "smart-tools": smartTools,
   numbers: (role, id) => { const l = numberPages(); if (!l.length) { showError(Object.assign(new Error("Please log in first."), { status: 401 })); return; } person(l.some(p => p[0] === role) ? role : l[0][0], id); } };
-const PARENT = { job: "jobs", resume: "profile", tests: "profile", alerts: "profile", blocks: "profile", "post-job": "my-jobs", applicants: "my-jobs", candidate: "find", "gig-profile": "gigs", kpis: "overview", sql: "overview", tables: "overview", schema: "overview", simulator: "overview", performance: "overview" };
+const PARENT = { job: "jobs", resume: "profile", tests: "profile", alerts: "profile", blocks: "profile", "post-job": "my-jobs", applicants: "my-jobs", board: "my-jobs", candidate: "find", "gig-profile": "gigs", kpis: "overview", sql: "overview", tables: "overview", schema: "overview", simulator: "overview", performance: "overview" };
 
 function drawNav() {
   const here = location.hash.slice(1).split("/")[0] || start();
@@ -23,6 +23,7 @@ function drawNav() {
   const on = nav.querySelector("[aria-current]");
   if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
   fill($("who"), h("select", { "aria-label": "Language", onchange: e => setLanguage(e.target.value) }, lists.languages.map(l => h("option", { value: l.code, selected: l.code === me.lang }, { en: "English", hi: "हिन्दी", te: "తెలుగు" }[l.code] || l.name))),
+    h("button", { type: "button", "aria-pressed": String(theme.dark), onclick: () => { theme.set(!theme.dark); drawNav(); } }, T(theme.dark ? "Light mode" : "Dark mode")),
     me.id ? [h("a", { href: "#notifications" }, T("Notifications"), me.unread > 0 && h("b", { class: "count" }, me.unread > 99 ? "99+" : me.unread)), h("a", { href: "#account" }, me.name),
       h("button", { type: "button", onclick: async () => { try { await post("logout"); } catch { /* the session had ended already */ } await refreshMe(); location.hash = "home"; route(); } }, T("Log out"))]
       : [h("a", { href: "#login" }, T("Log in")), h("a", { href: "#register" }, T("Register"))]);
